@@ -18,7 +18,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: false
       - name: Restore source archive
         run: |
           cat source.parts/part-* | base64 --decode > /tmp/endless-trophy.tar.gz
