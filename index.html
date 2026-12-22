@@ -70,7 +70,7 @@
         <h1>ENDLESS<br /><em>TROPHY</em></h1>
         <h2>Пауза</h2>
         <button id="resume" class="primary">Продолжить</button>
-        <button id="newJourney">Новое путешествие</button>
+        <button id="newJourney">Гараж · новое путешествие</button>
         <button id="recover">Восстановить автомобиль</button>
         <button id="softOpen">Качество физики</button><button id="settings">Настройки</button>
         <button id="labFromMenu">Испытательный полигон</button>
@@ -131,7 +131,7 @@
           <button id="applySoft" class="primary">Применить</button>
         </aside>
         <div id="prep" hidden>
-          <h2>Подготовка</h2>
+          <div id="role"></div><select id="car" aria-label="Автомобиль"></select><b id="spec"></b><div id="story"></div>
           <div id="paints"></div>
           <label
             >Шины<select id="size">
@@ -164,7 +164,7 @@
       <div id="details">
         <div id="stats"></div>
         <div id="radio"></div>
-        <button id="testSetup">Подготовка машины</button>
+        <button id="testSetup">Гараж · сменить машину</button>
       </div>
       <div id="rotateHint" hidden>Проведи по машине, чтобы повернуть</div>
     </section>

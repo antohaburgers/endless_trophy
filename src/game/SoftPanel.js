@@ -15,6 +15,28 @@ export const defaults = {
   mud: 1,
 };
 export const prefs = { ...defaults, ...JSON.parse(localStorage.getItem('et-soft') || '{}') };
+const tyreKeys = ['psi', 'damp', 'stiff', 'rim', 'belt'];
+let tyreDefaults = defaults;
+let tyreKey = 'et-soft';
+export function fitTyres(P) {
+  tyreKey = P.id === 'lc' ? 'et-soft' : 'et-soft-' + P.id;
+  const base = {
+    ...defaults,
+    psi: P.tire.pressure,
+    damp: P.tire.damping,
+    stiff: P.tire.kScale ?? defaults.stiff,
+  };
+  tyreDefaults = base;
+  let stored = {};
+  try {
+    stored = JSON.parse(localStorage.getItem(tyreKey) || '{}') || {};
+  } catch {}
+  for (const k of tyreKeys) {
+    prefs[k] = stored[k] ?? base[k];
+    const el = $('#soft-' + k);
+    if (el) el.value = el.parentElement.querySelector('output').value = prefs[k];
+  }
+}
 export function bindSoft(current) {
   const panel = $('#softPanel');
   const fields = {
@@ -25,7 +47,12 @@ export function bindSoft(current) {
     belt: ['Пояс шины ×', 0.7, 1.4, 0.05],
   };
   function save() {
-    localStorage.setItem('et-soft', JSON.stringify(prefs));
+    if (tyreKey !== 'et-soft') {
+      const old = JSON.parse(localStorage.getItem('et-soft') || '{}');
+      for (const k in prefs) if (!tyreKeys.includes(k)) old[k] = prefs[k];
+      localStorage.setItem('et-soft', JSON.stringify(old));
+    }
+    localStorage.setItem(tyreKey, JSON.stringify(prefs));
     window.dispatchEvent(new Event('mixchange'));
   }
   function fill(dest, items) {
@@ -65,7 +92,7 @@ export function bindSoft(current) {
   $('#preset').onclick = () => {
     for (const k in fields) {
       const e = $('#soft-' + k);
-      e.value = defaults[k];
+      e.value = tyreDefaults[k];
       e.oninput();
     }
   };
@@ -89,7 +116,8 @@ export function bindSoft(current) {
     save();
     current().setFan(prefs.mode, prefs);
     $('#pressure').disabled = prefs.mode === 'Legacy';
-    $('#pressure').value = $('#pressureVal').value = prefs.mode === 'Legacy' ? 20 : prefs.psi;
+    $('#pressure').value = $('#pressureVal').value =
+      prefs.mode === 'Legacy' ? current().stock.psi : prefs.psi;
     panel.hidden = true;
   };
 }

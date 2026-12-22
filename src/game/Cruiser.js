@@ -2,7 +2,7 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export function cruiser(P) {
+export function workshop(P) {
   const root = new T.Group(),
     parts = [];
   const paint = P.paint ?? 0x116044,
@@ -34,6 +34,11 @@ export function cruiser(P) {
   }
   const pi = Math.PI,
     half = pi / 2;
+  return { root, box, tube, add, bake, paint, highlight, trim, glass, steel, rubber, amber, half, pi };
+}
+export function cruiser(P) {
+  const { root, box, tube, add, bake, paint, highlight, trim, glass, steel, rubber, amber, half, pi } =
+    workshop(P);
   // Ladder frame and panels between the actual axle cutouts
   box(trim, 0, 0.65, 0.1, 1.24, 0.24, 4.15, 0.05);
   box(paint, 0, 1.17, 0.16, 1.76, 0.34, 4.32, 0.045);

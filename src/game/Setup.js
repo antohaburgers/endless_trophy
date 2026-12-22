@@ -1,10 +1,19 @@
+import { fleet, kit, configureBeamRig } from './Fleet.js';
 import { makeCarParams } from '../vehicle/carParams.js';
-import { applySetup, sanitize, useCar } from '../vehicle/tuning.js';
+import { wheelMass, applySetup, sanitize, useCar } from '../vehicle/tuning.js';
 useCar('defender');
-export const stock = { paint: 0x116044, size: 33, lift: 0, rate: 1 };
+export const stock = kit();
 export function configure(opts = {}) {
-  const cfg = { ...stock, ...opts },
+  const cfg = kit(opts.id, opts),
     P = makeCarParams('defender');
+  P.id = cfg.id;
+  P.profile = fleet[cfg.id];
+  P.paint = cfg.paint;
+  P.lift = cfg.lift;
+  if (cfg.id !== 'lc') {
+    configureBeamRig(P, cfg);
+    return P;
+  }
   if (cfg.size !== 33 || cfg.lift || cfg.rate !== 1) {
     const preset = sanitize({ tyres: { size: cfg.size }, suspension: { lift: cfg.lift } });
     const tuned = makeCarParams('defender');
@@ -20,8 +29,7 @@ export function configure(opts = {}) {
     }
   }
   for (const a of P.axles) a.k = 50000 * cfg.rate;
-  P.paint = cfg.paint;
-  P.lift = cfg.lift;
+  P.tire.mass = wheelMass(P.tire.size, P.tire.widthIn);
   return P;
 }
 export function selectDrive(v, low, locks) {
@@ -29,10 +37,11 @@ export function selectDrive(v, low, locks) {
     p = v.P;
   if (Math.abs(v.speed) > 1.35 || d.shift || Math.max(...Array.from(d.w).slice(2, 6).map(Math.abs)) > 9)
     return false;
+  if (p.drive.layout === 'parttime') d.rwd = false;
   if ((d.range === 'low') !== low) {
     if (!d.roadRatios) d.roadRatios = p.auto.ratios;
     p.auto.ratios = low ? [d.roadRatios[0]] : d.roadRatios;
-    p.transfer.low = 4.9;
+    if (p.id === 'lc') p.transfer.low = 4.9;
     d.autoGear = 1;
     d.toggleRange(v.speed);
     d.updateInertia();

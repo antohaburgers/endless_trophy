@@ -6,7 +6,7 @@ let resumeMusic;
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d';
 import { Vehicle } from './vehicle/SoftVehicle.js';
-import { prefs, bindSoft, rays, tyreSkin } from './game/SoftPanel.js';
+import { prefs, fitTyres, bindSoft, rays, tyreSkin } from './game/SoftPanel.js';
 import { makeCarParams } from './vehicle/carParams.js';
 import { SURFACES } from './vehicle/tire.js';
 import { ChunkManager } from './game/ChunkManager.js';
@@ -53,7 +53,14 @@ sun.shadow.bias = -0.0004;
 sun.shadow.radius = 2;
 scene.add(sun, sun.target);
 
-const stat: { frameMs: number; renderMs: number; physicsMs: number; soilMs: number; fps: number; checks: number } = {
+const stat: {
+  frameMs: number;
+  renderMs: number;
+  physicsMs: number;
+  soilMs: number;
+  fps: number;
+  checks: number;
+} = {
   frameMs: 0,
   renderMs: 0,
   physicsMs: 0,
@@ -255,14 +262,22 @@ function buildTestGround() {
   for (const x of [-30, 30]) fixedBox(x, 0.5, -40, 0.12, 0.5, 50, null, fenceMat);
 }
 
-import { cruiser } from './game/Cruiser.js';
+import { rig, turntable } from './game/Rigs.js';
+import { fleet, kit, stats } from './game/Fleet.js';
+import { staticRide } from './vehicle/tuning.js';
+let links;
+let kits = {};
+try {
+  kits = JSON.parse(localStorage.getItem('et-garage') || '{}') || {};
+} catch {}
 let beams;
 function buildCar() {
-  const model = cruiser(physics);
+  const model = rig(physics);
   spray = trail(worldRoot);
   carRoot = model.root;
   wheelVisuals = model.wheels;
   for (const item of wheelVisuals) item.skin = tyreSkin(item.wheel, physics.tire.radius);
+  links = model.update;
   beams = model.beams;
   worldRoot.add(carRoot);
 }
@@ -524,6 +539,10 @@ function makeAudio() {
         0.1,
       );
       const d = vehicle.drivetrain;
+      if (node.profile !== physics.id) {
+        node.profile = physics.id;
+        node.port.postMessage(physics.profile.sound);
+      }
       params.get('rpm').setTargetAtTime(d.rpm || 0, ctx.currentTime, 0.04);
       params.get('load').setTargetAtTime(clamp(d.load || 0, 0, 1), ctx.currentTime, 0.05);
       params.get('throttle').setTargetAtTime(d.thr || 0, ctx.currentTime, 0.04);
@@ -565,6 +584,7 @@ function updateCarVisuals(alpha) {
       beam.quaternion.copy(inverseQ).multiply(w.axle.q);
     }
   }
+  links?.();
 }
 const prev = new THREE.Vector3(),
   prevQ = new THREE.Quaternion();
@@ -622,6 +642,7 @@ let config = { ...stock },
   detail = false,
   testIndex = null,
   labSpawn,
+  yardStart = null,
   toastTimer;
 const sections = {
   1: 'Промоины',
@@ -655,46 +676,52 @@ function driveHUD() {
     el.classList.toggle('active', active);
     el.setAttribute('aria-pressed', String(active));
   }
-  $('#range').textContent = d.range === 'low' ? '4L' : '4H';
+  $('#range').textContent = d.rwd ? '2H' : d.range === 'low' ? '4L' : '4H';
 }
 function switchMode(range) {
   const d = vehicle.drivetrain;
-  if (
-    !selectDrive(
-      vehicle,
-      range ? d.range !== 'low' : d.range === 'low',
-      together(range ? d.frontLock : !d.frontLock),
-    )
-  )
+  const rear = d.rwd;
+  const low = d.range === 'low';
+  if (!selectDrive(vehicle, range ? !rear && !low : low, together(range ? d.frontLock : !d.frontLock)))
     message('Сбавь скорость до 4 км/ч и отпусти газ');
+  else if (physics.drive.layout === 'parttime' && (range ? low : rear)) d.toggleRwd(vehicle.speed);
   driveHUD();
 }
 function clearPreview() {
   if (!preview) return;
   scene.remove(preview);
   preview.traverse((o) => {
+    if (o.isInstancedMesh) o.dispose();
     o.geometry?.dispose();
     o.material?.dispose();
   });
   preview = null;
+  worldRoot.visible = true;
   carRoot.visible = true;
 }
 function previewCar() {
   clearPreview();
   const p = configure(draft),
-    m = cruiser(p);
+    m = rig(p);
   preview = m.root;
+  const f = p.profile,
+    ride = staticRide(p);
+  $('#car').value = p.id;
+  $('#role').textContent = f.role;
+  $('#spec').textContent = stats(p).join(' · ');
+  $('#story').textContent = f.spring + '. ' + f.description;
+  $('#size').replaceChildren(...f.sizes.map((n) => new Option(n + '″', n)));
   for (let i = 0; i < 4; i++) {
-    m.wheels[i].g.position.set(
-      ((i % 2 ? 1 : -1) * p.track) / 2,
-      0.418 - p.lift + (1 / draft.rate - 1) * 0.095,
-      p.axles[i >> 1].z,
-    );
+    m.wheels[i].g.position.set(((i % 2 ? 1 : -1) * p.track) / 2, ride[i >> 1].hubY, p.axles[i >> 1].z);
     if (i % 2 === 0) m.beams[i >> 1].position.set(0, m.wheels[i].g.position.y, p.axles[i >> 1].z);
   }
+  m.update?.();
   preview.position.copy(vehicle.pos);
-  preview.position.y += p.lift + p.tire.radius - 0.42 - (1 / draft.rate - 1) * 0.095;
+  preview.position.y +=
+    p.tire.radius - ride[0].hubY - staticRide(physics)[0].hubH + staticRide(physics)[0].hubY;
   scene.add(preview);
+  turntable(preview, ride[0].hubY - p.tire.radius);
+  worldRoot.visible = false;
   carRoot.visible = false;
   for (const b of $('#paints').children) b.classList.toggle('selected', Number(b.value) === draft.paint);
   for (const key of ['size', 'rate', 'lift']) {
@@ -704,6 +731,7 @@ function previewCar() {
 }
 function openPrep() {
   draft = { ...config };
+  $('#prep').parentElement.scrollTop = 0;
   previewAngle = 0;
   detail = false;
   $('#rim').textContent = 'Диски';
@@ -718,6 +746,12 @@ function closePrep() {
   $('#prep').hidden = $('#rotateHint').hidden = true;
 }
 function bindExtras() {
+  for (const [id, f] of Object.entries(fleet)) $('#car').add(new Option(f.title, id));
+  $('#car').onchange = (e) => {
+    kits[draft.id] = { ...draft };
+    draft = kit(e.target.value, kits[e.target.value]);
+    previewCar();
+  };
   stations.forEach((name, id) => $('#teleport').add(new Option(name, 'yard' + id)));
   for (const [id, label] of Object.entries(sections)) $('#teleport').add(new Option(label, 'section' + id));
   $('#range').onclick = () => switchMode(true);
@@ -725,6 +759,7 @@ function bindExtras() {
   for (const [paint, label] of [
     [stock.paint, 'Лес'],
     [0xcea872, 'Песок'],
+    [0xfa580c, 'Мандарин'],
     [0xf6f2e9, 'Снег'],
     [0x163665, 'Индиго'],
     [0x852638, 'Бордо'],
@@ -748,18 +783,22 @@ function bindExtras() {
     };
   $('#testSetup').onclick = $('#newJourney').onclick = openPrep;
   $('#factory').onclick = () => {
-    draft = { ...stock };
+    draft = kit(draft.id);
     previewCar();
   };
   $('#cancelPrep').onclick = closePrep;
   $('#depart').onclick = () => {
     config = { ...draft };
+    kits[config.id] = config;
+    try {
+      localStorage.setItem('et-garage', JSON.stringify(kits));
+      localStorage.setItem('et-kit', JSON.stringify(config));
+    } catch {}
     closePrep();
     if (gameMode === 'lab') {
       startWorld('lab');
       setPaused(false);
     } else {
-      localStorage.setItem('et-kit', JSON.stringify(config));
       startNewJourney();
     }
   };
@@ -839,8 +878,9 @@ function startWorld(mode, saved = null) {
   if (mode === 'journey') {
     testIndex = null;
     station = null;
+    yardStart = null;
   }
-  if (saved) config = { ...stock, ...saved.config };
+  if (saved) config = kit(saved.config?.id, saved.config);
   const legacy = saved && saved.generator !== 4;
   if (legacy) {
     try {
@@ -920,7 +960,10 @@ function startWorld(mode, saved = null) {
     spawn =
       resuming && !legacy ? { ...saved.position, z: saved.position.z + localShift } : { x, y, z: localZ };
     yaw = resuming ? saved.yaw || 0 : 0;
-  } else buildTestGround();
+  } else {
+    buildTestGround();
+    if (yardStart) spawn = { ...yardStart };
+  }
   physics = configure(config);
   if (!resuming || legacy) spawn.y += physics.lift + physics.tire.radius - 0.42 + 0.07;
   labSpawn = { ...spawn };
@@ -929,6 +972,7 @@ function startWorld(mode, saved = null) {
       ? chunkManager?.surfaceAt(col, p) || SURFACES.dirt
       : surfaces.get(col?.handle) || SURFACES.dirt;
   vehicle = new Vehicle(RAPIER, world, physics, { position: spawn, yaw, surfaceAt, substeps: 4 });
+  fitTyres(physics);
   vehicle.setFan(prefs.mode, prefs);
   if (resuming && saved.rotation?.length === 4) {
     vehicle.body.setRotation(
@@ -942,6 +986,7 @@ function startWorld(mode, saved = null) {
   vehicle.drivetrain.setSelector('D');
   vehicle.drivetrain.startEngine();
   selectDrive(vehicle, !!saved?.low, together(!!saved?.locked));
+  if (saved?.rwd && physics.drive.layout === 'parttime') vehicle.drivetrain.toggleRwd(0);
   driveHUD();
   if (mode === 'journey' && !journey.lastSafe)
     journey.lastSafe = { position: { x: spawn.x, y: spawn.y, z: spawn.z }, yaw };
@@ -987,6 +1032,7 @@ function saveProgress(force = false) {
     stats: journey.stats,
     low: vehicle.drivetrain.range === 'low',
     locked: vehicle.drivetrain.frontLock,
+    rwd: vehicle.drivetrain.rwd,
     seed: journey.seed,
     originIndex: journey.originIndex,
     distance: journey.distance,
@@ -1016,6 +1062,7 @@ function setPaused(value) {
   document.body.classList.toggle('title', value && title);
   $('aside').hidden = true;
   $('#softPanel').hidden = true;
+  $('#newJourney').textContent = gameMode === 'lab' ? 'Гараж · сменить машину' : 'Гараж · новое путешествие';
   $('#labFromMenu').textContent = gameMode === 'lab' ? 'Вернуться в путешествие' : 'Испытательный полигон';
   if (value) $('#dev').open = false;
   $('#resume').hidden = title && !hasSave;
@@ -1163,6 +1210,7 @@ function bindUI() {
       return;
     }
     const p = JSON.parse($('#teleport').value);
+    yardStart = { ...p };
     if (testIndex !== null) {
       testIndex = null;
       startWorld('lab');
@@ -1237,9 +1285,11 @@ function bindUI() {
   quality.addEventListener('change', () => setQuality(quality.value));
 }
 async function main() {
-  $('#versionLabel').textContent = 'v0.4 · ' + APP_VERSION.slice(0, 9);
+  $('#versionLabel').textContent = 'v0.6 · ' + APP_VERSION.slice(0, 9);
   try {
-    config = { ...stock, ...JSON.parse(localStorage.getItem('et-kit') || '{}') };
+    const lastKit = JSON.parse(localStorage.getItem('et-kit') || '{}');
+    config = kit(lastKit.id, lastKit);
+    kits[config.id] ??= config;
   } catch {}
   const saved = saveManager.load();
   hasSave = !!saved;
@@ -1327,7 +1377,7 @@ function frame(now) {
   stat.physicsMs = performance.now() - t0;
   stat.checks = vehicle.queries;
   raySum += stat.checks;
-  rays(scene, vehicle, gameMode === 'lab' && $('#showRays').checked);
+  rays(scene, vehicle, !preview && gameMode === 'lab' && $('#showRays').checked);
   updateCarVisuals(acc / H);
   if (!paused) {
     audio.update();
@@ -1355,12 +1405,12 @@ function frame(now) {
   camera.position.copy(target).add(viewOffset);
   if (preview) {
     preview.rotation.y = previewAngle;
-    const center = preview.position.clone().add(new THREE.Vector3(1.62, 1, 1.45));
+    const center = preview.position.clone().add(new THREE.Vector3(1.34, 1.03, 1.34));
     if (detail) center.copy(preview.position).add(new THREE.Vector3(1, 0.45, -0.94));
     if (camera.aspect < 1) center.copy(preview.position).add(new THREE.Vector3(0, -0.6, 0));
     camera.position
       .copy(center)
-      .add(detail ? new THREE.Vector3(3.95, 0.45, -1.54) : new THREE.Vector3(10, 4.5, -10));
+      .add(detail ? new THREE.Vector3(3.95, 0.45, -1.54) : new THREE.Vector3(9.3, 5.3, -9.3));
     camera.lookAt(center);
   } else {
     if (chunkManager && !title) {
@@ -1480,6 +1530,8 @@ function frame(now) {
   }
 }
 function setupSettings() {
+  const storageKey = 'et-physics-config' + (physics.id === 'lc' ? '' : '-' + physics.id);
+  const rates = physics.axles.map((a) => a.k / physics.axles[0].k);
   const defaults = {
     mass: physics.bodyMass,
     spring: physics.axles[0].k,
@@ -1489,12 +1541,12 @@ function setupSettings() {
   };
   let saved = {};
   try {
-    saved = JSON.parse(localStorage.getItem('et-physics-config') || '{}');
+    saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
   } catch {}
   const cfg = { ...defaults, ...saved, pressure: prefs.psi, spring: defaults.spring };
   const fields = {
-    mass: ['mass', 1500, 3500, 50],
-    spring: ['spring', 20000, 100000, 1000],
+    mass: ['mass', 600, 3500, 50],
+    spring: ['spring', 10000, 100000, 1000],
     pressure: ['pressure', 8, 35, 1],
     steering: ['steering', 0.2, 0.78, 0.01],
     grip: ['grip', 0.5, 1.5, 0.02],
@@ -1505,9 +1557,9 @@ function setupSettings() {
     $('#pressure').disabled = vehicle.mode === 'Legacy';
     physics.steer.maxAngle = cfg.steering;
     physics.tire.grip = cfg.grip;
-    for (const ax of physics.axles) ax.k = cfg.spring;
+    physics.axles.forEach((a, i) => (a.k = cfg.spring * rates[i]));
     vehicle.P = physics;
-    vehicle.axles.forEach((ax) => (ax.k = cfg.spring));
+    vehicle.axles.forEach((ax, i) => (ax.k = cfg.spring * rates[i]));
     vehicle.updateMass(true);
     if (vehicle.mode !== 'Legacy' && prefs.psi !== cfg.pressure) {
       prefs.psi = cfg.pressure;
@@ -1519,7 +1571,7 @@ function setupSettings() {
       }
     }
     try {
-      localStorage.setItem('et-physics-config', JSON.stringify(cfg));
+      localStorage.setItem(storageKey, JSON.stringify(cfg));
     } catch {}
     for (const [id, [key]] of Object.entries(fields)) {
       $(`#${id}Val`).textContent = Number(cfg[key]).toFixed(key === 'steering' || key === 'grip' ? 2 : 0);

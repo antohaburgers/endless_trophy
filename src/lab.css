@@ -666,3 +666,57 @@ body:not(.lab) #testSetup,
 #mixer[open] summary {
   margin-bottom: 12px;
 }
+#prep {
+  padding: 14px;
+  gap: 7px;
+}
+#prep #car {
+  width: 100%;
+  font: bold 18px system-ui;
+  background: #21483d;
+  color: white;
+  border: 1px solid #ffffff3d;
+  border-radius: 9px;
+  padding: 6px;
+}
+#role {
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: #ffd37b;
+  font-size: 12px;
+  font-weight: 800;
+}
+#story,
+#spec {
+  font-size: 13px;
+  line-height: 1.28;
+}
+#story {
+  color: #d8e6db;
+  min-height: 34px;
+}
+#paints button {
+  min-height: 31px;
+  height: 31px;
+  width: 31px;
+}
+@media (orientation: landscape) and (max-height: 490px) {
+  #prep {
+    gap: 5px;
+    padding: 10px 14px;
+  }
+  #prep select,
+  #prep button {
+    min-height: 31px;
+    padding-block: 4px;
+  }
+  #prep #car {
+    font-size: 16px;
+    padding: 4px;
+  }
+  .preparing .pause-card {
+    max-height: 97dvh;
+    padding: 0;
+    overflow: auto;
+  }
+}

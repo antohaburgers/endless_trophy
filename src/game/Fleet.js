@@ -1,0 +1,263 @@
+import { gearDrop } from '../vehicle/gear.js';
+export const fleet = {
+  jimny: {
+    title: 'Suzuki Jimny JA11',
+    role: 'Scout',
+    description: 'Короткая база для тесных троп. На подъёмах включай 4L.',
+    suspension: 'leaf',
+    spring: 'Рессоры',
+    paint: 0xcea872,
+    sizes: [27, 29, 31],
+    size: 29,
+    length: 3.4,
+    width: 1.45,
+    base: 2.03,
+    track: 1.34,
+    body: 796,
+    beam: [56, 52],
+    wheel: 24,
+    front: 0.53,
+    cg: 0.75,
+    I: [1130, 1220, 386],
+    tyre: 0.225,
+    rim: 0.19,
+    psi: 17,
+    diff: 0.113,
+    travel: 0.28,
+    sag: 0.116,
+    angle: 0.67,
+    limit: 45,
+    sound: { cyl: 3, tone: 1.68 },
+    motor: 'F6A 0.66 Turbo',
+    idle: 920,
+    red: 6800,
+    fly: 0.098,
+    curve: [
+      [0, 0],
+      [400, 35],
+      [900, 53],
+      [1600, 66],
+      [2300, 83],
+      [3200, 102],
+      [4000, 106],
+      [5000, 91],
+      [6000, 76],
+      [6800, 60],
+      [7300, 0],
+    ],
+    gears: [3.65, 2.14, 1.42, 1, 0.81],
+    reverse: 3.47,
+    high: 1.38,
+    low: 3.65,
+    final: 5.125,
+    // centre, half extents, edge radius (m)
+    boxes: [
+      [0, 1.37, 0.52, 0.7, 0.39, 1.04, 0.07],
+      [0, 1.03, -1.03, 0.72, 0.125, 0.51, 0.04],
+      [0, 0.78, 0.01, 0.71, 0.22, 0.52, 0.05],
+      [0, 0.66, -1.56, 0.74, 0.08, 0.08, 0.03],
+      [0, 0.68, 1.53, 0.74, 0.08, 0.08, 0.03],
+      [0, 0.49, 0, 0.37, 0.06, 0.65, 0.025],
+      [0, 1.12, 1.65, 0.32, 0.32, 0.11, 0.08],
+    ],
+  },
+  lc: {
+    title: 'Land Cruiser 76',
+    role: 'Expedition',
+    description: 'Универсал для долгих маршрутов и смешанного рельефа.',
+    spring: 'Мосты · пружины',
+    paint: 0x116044,
+    sizes: [33, 35, 37],
+    size: 33,
+    length: 4.72,
+    width: 1.78,
+    sound: { cyl: 8, tone: 1 },
+  },
+  hilux: {
+    title: 'Toyota Hilux LN106',
+    role: 'Monster Crawler',
+    description: 'Тяга V8 и длинный ход для скал. Береги борта на косогорах.',
+    suspension: 'links',
+    spring: 'Рычаги · койловеры',
+    paint: 0xfa580c,
+    sizes: [39, 42, 44],
+    size: 42,
+    length: 4.52,
+    width: 1.78,
+    base: 2.85,
+    track: 1.8,
+    body: 1880,
+    beam: [135, 121],
+    wheel: 66,
+    front: 0.57,
+    cg: 1.14,
+    I: [3870, 4500, 1540],
+    tyre: 0.425,
+    rim: 0.216,
+    psi: 12,
+    diff: 0.105,
+    travel: 0.6,
+    sag: 0.278,
+    angle: 0.46,
+    limit: 34,
+    sound: { cyl: 8, tone: 0.72 },
+    motor: '1UZ-FE 4.0 V8',
+    idle: 625,
+    red: 6100,
+    fly: 0.31,
+    curve: [
+      [0, 0],
+      [350, 155],
+      [650, 236],
+      [1200, 286],
+      [2200, 341],
+      [3400, 377],
+      [4200, 385],
+      [5000, 335],
+      [5600, 302],
+      [6100, 257],
+      [6600, 0],
+    ],
+    gears: [4.1, 2.45, 1.53, 1],
+    reverse: 3.8,
+    high: 1.5,
+    low: 6.25,
+    final: 5.29,
+    boxes: [
+      [0, 1.73, -0.28, 0.85, 0.58, 0.78, 0.08],
+      [0, 1.43, -1.56, 0.86, 0.12, 0.58, 0.04],
+      [0, 1.26, 1.37, 0.85, 0.07, 0.87, 0.035],
+      ...[-1, 1].map((s) => [s * 0.82, 1.52, 1.37, 0.065, 0.24, 0.87, 0.04]),
+      [0, 1.51, 2.19, 0.84, 0.21, 0.05, 0.03],
+      [0, 0.99, -2.16, 0.85, 0.09, 0.11, 0.04],
+      [0, 1.04, 2.16, 0.85, 0.08, 0.09, 0.035],
+      [0, 0.81, 0, 0.51, 0.08, 0.78, 0.04],
+      [0, 1, -0.12, 0.84, 0.19, 0.66, 0.05],
+    ],
+  },
+};
+export function kit(id = 'lc', raw = {}) {
+  raw ??= {};
+  const f = Object.hasOwn(fleet, id) ? fleet[id] : fleet.lc;
+  return {
+    id: Object.hasOwn(fleet, id) ? id : 'lc',
+    paint: Number.isInteger(raw.paint) ? raw.paint : f.paint,
+    size: f.sizes.includes(raw.size) ? raw.size : f.size,
+    lift: [0.05, 0.1].includes(raw.lift) ? raw.lift : 0,
+    rate: [0.8, 1.25].includes(raw.rate) ? raw.rate : 1,
+  };
+}
+export function configureBeamRig(P, c) {
+  const f = fleet[c.id],
+    big = f.suspension === 'links';
+  const R = c.size * 0.0127,
+    m = f.wheel * (c.size / f.size) ** 2,
+    delta = 4 * (m - f.wheel),
+    L = f.base / 2,
+    T = f.track / 2;
+  const total = f.body + f.beam[0] + f.beam[1] + 4 * m;
+  Object.assign(P, {
+    car: c.id,
+    name: f.title,
+    room: f.boxes.map((box) => ({ box })),
+    wheelbase: f.base,
+    track: f.track,
+    bodyMass: f.body,
+    bodyInertia: f.I.map((x, i) => x + delta * [L * L + 0.25, L * L + T * T, T * T + 0.25][i]),
+    com: [
+      0,
+      (f.cg * (total - delta) + delta * R - c.lift * (total - f.body)) / total,
+      (L * (1 - 2 * f.front) * (total - delta)) / total,
+    ],
+    drive: { layout: 'parttime' },
+    finalDrive: f.final,
+    transfer: { low: f.low, high: f.high },
+    colliders: f.boxes,
+    frame: [[0, big ? 0.81 : 0.49, 0, 0.35, 0.055, big ? 0.69 : 0.47]],
+    limit: f.limit,
+  });
+  Object.assign(P.engine, {
+    name: f.motor,
+    frictionScale: big ? 1 : 0.24,
+    torque: f.curve,
+    idleRpm: f.idle,
+    inertia: f.fly,
+    limiterRpm: f.red + 180,
+    redlineRpm: f.red,
+    shiftRpm: f.red - 500,
+    compressionTorque: big ? 108 : 33,
+    startFlare: big ? 350 : 680,
+    starterTorque: big ? 300 : 105,
+  });
+  Object.assign(P.auto, { ratios: f.gears, reverse: f.reverse, stallK: big ? 135 : 265 });
+  Object.assign(P.steer, { maxAngle: f.angle, kingpinTrack: f.track - 0.2, ratio: big ? 21 : 15 });
+  Object.assign(P.tire, {
+    radius: R,
+    width: f.tyre,
+    widthIn: f.tyre / 0.0254,
+    size: c.size,
+    rimRadius: f.rim,
+    pressure: f.psi,
+    mass: m,
+    inertia: 0.68 * m * R * R,
+    damping: big ? 920 : 470,
+    kScale: big ? 0.78 : 0.84,
+  });
+  if (!big) Object.assign(P.brakes, { front: 1250, rear: 710 });
+  P.axles.forEach((a, i) => {
+    const sign = i ? 1 : -1,
+      z = sign * L,
+      arm = big ? 0.56 : 0.41;
+    const corner = (f.body * (i ? 1 - f.front : f.front)) / 2,
+      k = ((corner * 9.81) / f.sag) * c.rate,
+      critical = 2 * Math.sqrt(k * corner);
+    Object.assign(a, {
+      z,
+      kingpinX: T - 0.105,
+      travel: f.travel,
+      droopY: f.size * 0.0127 - f.sag - c.lift,
+      k,
+      bump: critical * (big ? 0.39 : 0.35),
+      rebound: critical * (big ? 0.56 : 0.51),
+      mass: f.beam[i] + 2 * m,
+      rollInertia: (2 * m + f.beam[i] / 3) * T * T,
+      springTrack: arm * 2,
+      damperTrack: arm * 2.15,
+      arb: big ? 1150 : 2600,
+      rollSteer: 0,
+      gear: [
+        ['Diff', { ball: [0, 0, 0], r: f.diff }],
+        [
+          'Beam',
+          {
+            seg: [
+              [-T + 0.08, 0, 0],
+              [T - 0.08, 0, 0],
+            ],
+            r: big ? 0.069 : 0.049,
+          },
+        ],
+        ...[-1, 1].map((s) => [
+          'Link',
+          {
+            link: [
+              [arm * s, 0, 0],
+              [s * arm * 0.8, big ? 0.9 : 0.58, sign * (big ? 0.52 : 0.35)],
+            ],
+            r: big ? 0.034 : 0.022,
+          },
+        ]),
+      ],
+    });
+  });
+}
+export function stats(P) {
+  const mass = P.axles.reduce((n, a) => n + a.mass, P.bodyMass);
+  const hp = Math.max(...P.engine.torque.map(([r, t]) => (r * t) / 7023));
+  return [
+    Math.round(mass) + ' кг',
+    Math.round(hp) + ' л.с.',
+    P.tire.size + '″',
+    Math.round((P.tire.radius + gearDrop(P.axles[0])) * 1000) + ' мм',
+  ];
+}

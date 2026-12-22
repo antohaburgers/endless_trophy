@@ -1,4 +1,6 @@
-# Endless Trophy — v0.5.1 · Mud Refinement
+# Endless Trophy — v0.6 · Garage Expansion
+
+[Гараж, физические параметры, скриншоты и испытания](docs/Garage.md)
 
 An isometric off-road journey built around the v0.1 vehicle solver. Drive through a procedural forest corridor, take the branch you prefer, return along the route, or recover the vehicle from its last safe position. The original proving ground remains available from the pause menu.
 
@@ -6,7 +8,7 @@ An isometric off-road journey built around the v0.1 vehicle solver. Drive throug
 
 ## Run
 
-The live entry point, game modules, UI and PWA files are tracked as plain source. Restore the unchanged v0.2 engine, audio, physics and legacy tools before the first build, as in the existing Pages workflow. Parts contain raw compressed bytes despite the legacy extension.
+The live entry point, game modules, UI and PWA files are tracked as plain source. Restore the archived dependency modules and legacy tools before the first build, as in the existing Pages workflow. Parts contain raw compressed bytes despite the legacy extension.
 
 ```sh
 cat source.parts/part-* | tar -xz
@@ -20,7 +22,7 @@ Open the Vite URL in a desktop browser or iPhone Safari. On mobile, touch free s
 
 Choose **Пауза → Качество физики**. The 9 / 21 / 39 / 63 settings cast 3 rows across the tyre. The 39-ray preset is the default. Legacy runs the original integration, stops digging and keeps existing tracks. The 9-ray mode samples ±36° with extra radial reach, while the others span ±80°. Graphics adaptation never changes this choice. Raw data for the original vehicle are in legacy.json.
 
-The square-law pedal gives 25% throttle at half travel. Change the exponent in Settings. The mixer applies master gain to both the vehicle and the separate player. The proving ground zone selector includes 16 repeatable comparison lanes.
+The square-law pedal gives 25% throttle at half travel. Change the exponent in Settings. The mixer applies master gain to both the vehicle and the separate player. The proving ground zone selector includes 27 repeatable comparison lanes.
 
 Soft surfaces use a sparse 12.5 cm lattice, sampled for plastic flow at 20 Hz. Each modified 2.5 m tile shares geometry between Three.js and Rapier. Tyres, axle parts and hull meet the same mesh. The load per footprint, tyre width, sink limit and tread slip drive a simplified pressure / sinkage and shear law inspired by [Chrono SCM](https://api.projectchrono.org/vehicle_terrain.html). This game approximation has no calibrated soil data or bulk volume conservation. Only the active region retains full detail. A save keeps at most 8 chunks with up to 6000 changed nodes each.
 

@@ -74,6 +74,12 @@ export class Vehicle extends Base {
     // Donor rim stop starts at 62% of available sidewall.
     this.rim ??= t.rimRadius;
     t.rimRadius = t.radius - ((t.radius - this.rim) * u.rim) / 0.62;
+    // Progressive governor closes the throttle only. Downhill coasting stays free.
+    if (this.P.limit && this.drivetrain.selector === 'D') {
+      const cut = Math.min(1, Math.max(0, (this.P.limit - this.speed * 3.6 - 1) / 3));
+      const pedal = this.drivetrain.range === 'low' ? c.throttle * (0.32 + 0.68 * c.throttle) : c.throttle;
+      c = { ...c, throttle: pedal * cut };
+    }
     super.step(h, c);
     this.transition = Math.max(0, this.transition - h * 16);
   }
