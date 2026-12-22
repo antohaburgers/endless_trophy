@@ -720,3 +720,28 @@ body:not(.lab) #testSetup,
     overflow: auto;
   }
 }
+#centerCam {
+  display: grid;
+  place-items: center;
+  min-height: 45px;
+  width: 46px;
+  padding: 0;
+}
+#cam {
+  width: 80px;
+  padding: 0;
+}
+@media (max-width: 740px) {
+  #teleport {
+    max-width: 96px;
+  }
+  #cam {
+    width: 63px;
+  }
+  #top {
+    gap: 4px;
+  }
+  #centerCam {
+    width: 42px;
+  }
+}

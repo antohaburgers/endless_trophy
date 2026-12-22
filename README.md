@@ -1,8 +1,10 @@
-# Endless Trophy — v0.6 · Garage Expansion
+# Endless Trophy — v0.7 · Camera Overhaul
+
+[Камера, управление, скриншоты и испытания](docs/Camera.md)
 
 [Гараж, физические параметры, скриншоты и испытания](docs/Garage.md)
 
-An isometric off-road journey built around the v0.1 vehicle solver. Drive through a procedural forest corridor, take the branch you prefer, return along the route, or recover the vehicle from its last safe position. The original proving ground remains available from the pause menu.
+An off-road journey built around the v0.1 vehicle solver. Drive through a procedural forest corridor, take the branch you prefer, return along the route, or recover the vehicle from its last safe position. The original proving ground remains available from the pause menu.
 
 [Play Endless Trophy](https://antohaburgers.github.io/endless_trophy/)
 
@@ -16,7 +18,7 @@ npm ci
 npm run dev
 ```
 
-Open the Vite URL in a desktop browser or iPhone Safari. On mobile, touch free space and drag horizontally to steer and slide up the right pedal for throttle and use the round button to brake or reverse. On desktop use **W/S** or the arrow keys to drive, **A/D** to steer, **Space** for the handbrake, **C** for the camera, **R** to recover, **P/Esc** for pause, and **F** for developer settings. In the pause menu, open the Physics Yard to return to the v0.1 test polygon.
+Open the Vite URL in a desktop browser or iPhone Safari. On mobile, drag horizontally in the lower left to steer, swipe elsewhere on the scene to orbit, pinch to zoom and slide up the right pedal for throttle and use the round button to brake or reverse. On desktop use **W/S** or the arrow keys to drive, **A/D** to steer, **Space** for the handbrake, **C** to switch Classic and Isometric, **V** to center, drag and scroll to orbit and zoom, **R** to recover, **P/Esc** for pause, and **F** for developer settings. In the pause menu, open the Physics Yard to return to the v0.1 test polygon.
 
 ## Soft Terrain
 

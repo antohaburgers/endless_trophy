@@ -1,3 +1,5 @@
+import { Classic } from './game/Classic.js';
+import { skyDome } from './game/Backdrop.js';
 import { deform } from './game/Soil.js';
 import { course, stations } from './game/Course.js';
 let station = null;
@@ -30,6 +32,10 @@ scene.add(worldRoot);
 scene.background = new THREE.Color('#a9c5c6');
 scene.fog = new THREE.Fog('#a9c5c6', 39, 64);
 const camera = new THREE.PerspectiveCamera(21, 1, 0.1, 250);
+const orbit = new Classic(RAPIER, localStorage);
+const sky = skyDome();
+scene.add(sky);
+const perspective = { value: 0 };
 const renderer = new THREE.WebGLRenderer({
   canvas: sceneEl,
   antialias: true,
@@ -293,7 +299,9 @@ function createControls() {
   let origin = 0,
     originY = 0;
   const area = $('#c');
+  orbit.bind(area, () => !paused && orbit.view.mode === 'classic');
   area.addEventListener('pointerdown', (e) => {
+    if (!paused && orbit.begin(area, e, document.body.classList.contains('noTouch'))) return;
     if (paused || document.body.classList.contains('noTouch') || steerPointer !== null) return;
     steerPointer = e.pointerId;
     origin = e.clientX;
@@ -366,6 +374,7 @@ function createControls() {
     stick.hidden = true;
     pedal();
     keys.clear();
+    orbit.cancel();
     pointers.clear();
     steerPointer = null;
     steerX = 0;
@@ -383,6 +392,7 @@ function createControls() {
     'ArrowRight',
     'Space',
     'KeyC',
+    'KeyV',
     'KeyR',
     'KeyF',
     'KeyP',
@@ -401,7 +411,8 @@ function createControls() {
     if (handled.has(e.code)) {
       e.preventDefault();
       keys.add(e.code);
-      if (e.code === 'KeyC') toggleCamera();
+      if (!e.repeat && e.code === 'KeyC') toggleCamera();
+      if (e.code === 'KeyV') centerView();
       if (e.code === 'KeyR') resetCar();
       if (e.code === 'KeyF') $('#dev').open = !$('#dev').open;
       if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
@@ -555,11 +566,24 @@ const audio = makeAudio();
 function ensureAudio() {
   audio.unlock().catch((err) => console.warn('AudioWorklet unavailable', err));
 }
-function toggleCamera() {
-  cameraMode = cameraMode === 'iso' ? 'side' : 'iso';
-  $('#cam').textContent = cameraMode === 'iso' ? 'Камера' : 'Сбоку';
+function showMode() {
+  const classic = orbit.view.mode === 'classic';
+  $('#cam').textContent = classic ? 'Classic' : 'Iso';
+  $('#centerCam').hidden = !classic;
+  orbit.first = true;
+  boom = 0;
 }
-let cameraMode = 'iso';
+function centerView() {
+  orbit.home();
+  $('#centerCam').hidden = false;
+  $('#cam').textContent = 'Classic';
+}
+function toggleCamera() {
+  orbit.cancel();
+  orbit.view.mode = orbit.view.mode === 'classic' ? 'iso' : 'classic';
+  orbit.save();
+  showMode();
+}
 function updateCarVisuals(alpha) {
   const p = vehicle.pos,
     q = vehicle.quat;
@@ -593,8 +617,7 @@ const inverseQ = new THREE.Quaternion(),
 const viewOffset = new THREE.Vector3(0, 0, -1),
   cameraTarget = new THREE.Vector3(),
   cameraFocus = new THREE.Vector3(),
-  isoOffset = new THREE.Vector3(16.8, 18.2, 13),
-  sideOffset = new THREE.Vector3(16, 6.8, 0);
+  isoOffset = new THREE.Vector3(16.8, 18.2, 13);
 function updateTelemetry() {
   const kmh = Math.abs(vehicle.speed) * 3.6;
   $('#readout').textContent = `${kmh.toFixed(0)} км/ч  ·  ${vehicle.drivetrain.rpm.toFixed(0)} rpm`;
@@ -870,11 +893,11 @@ function statsPanel() {
 
 function startWorld(mode, saved = null) {
   document.body.classList.toggle('lab', mode === 'lab');
-  $('#cam').textContent = 'Камера';
+  showMode();
   disposeCurrentWorld();
   gameMode = mode;
   paused = false;
-  cameraMode = 'iso';
+
   if (mode === 'journey') {
     testIndex = null;
     station = null;
@@ -1051,6 +1074,7 @@ function resetCar() {
       journey.lastSafe.yaw,
     );
   } else vehicle.reset(labSpawn, 0);
+  orbit.first = true;
   journey.stats.alt = null;
   prev.copy(vehicle.pos);
   prevQ.copy(vehicle.quat);
@@ -1099,6 +1123,7 @@ function updateJourney(dt) {
   if (shift) {
     carRoot.position.z += shift;
     spray(vehicle, 0, shift);
+    orbit.shift(shift);
     cameraFocus.z += shift;
     prev.z += shift;
   }
@@ -1187,6 +1212,7 @@ function bindUI() {
     el.value = localStorage.getItem('et-' + key) || el.value;
     el.oninput = () => localStorage.setItem('et-' + key, el.value);
   }
+  $('#centerCam').onclick = centerView;
   $('#cam').addEventListener('click', toggleCamera);
   $('#reset').addEventListener('click', resetCar);
   $('#audioUnlock').addEventListener('click', () => {
@@ -1216,6 +1242,7 @@ function bindUI() {
       startWorld('lab');
     }
     labSpawn = p;
+    orbit.first = true;
     vehicle.reset(p, 0);
     $('#teleport').selectedIndex = 0;
   });
@@ -1285,7 +1312,7 @@ function bindUI() {
   quality.addEventListener('change', () => setQuality(quality.value));
 }
 async function main() {
-  $('#versionLabel').textContent = 'v0.6 · ' + APP_VERSION.slice(0, 9);
+  $('#versionLabel').textContent = 'v0.7 · ' + APP_VERSION.slice(0, 9);
   try {
     const lastKit = JSON.parse(localStorage.getItem('et-kit') || '{}');
     config = kit(lastKit.id, lastKit);
@@ -1395,7 +1422,17 @@ function frame(now) {
     vehicle.pos.z + vehicle.fwd.z * 3.4,
   );
   cameraFocus.lerp(cameraTarget, 1 - Math.exp(-dt * 5));
-  const offset = title ? new THREE.Vector3(10, 5, -10) : cameraMode === 'iso' ? isoOffset : sideOffset;
+  const classic = !title && !preview && orbit.view.mode === 'classic';
+  perspective.value = classic ? 1 : 0;
+  sky.visible = classic && !!chunkManager;
+  scene.fog.near = sky.visible ? 15 : 39;
+  scene.fog.far = sky.visible ? 47 : 64;
+  const fov = classic ? 55 : Math.max(20, Math.min(54, 43 / camera.aspect));
+  if (fov !== camera.fov) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+  const offset = title ? new THREE.Vector3(10, 5, -10) : isoOffset;
   const target = cameraTarget.copy(cameraFocus);
   if (title) target.copy(vehicle.pos).add(new THREE.Vector3(1.44, 0.99, 1.44));
   if (!title) {
@@ -1412,6 +1449,9 @@ function frame(now) {
       .copy(center)
       .add(detail ? new THREE.Vector3(3.95, 0.45, -1.54) : new THREE.Vector3(9.3, 5.3, -9.3));
     camera.lookAt(center);
+  } else if (classic) {
+    orbit.update(camera, world, vehicle, carRoot, chunkManager, dt);
+    sky.position.copy(camera.position);
   } else {
     if (chunkManager && !title) {
       // Raise the eye when the line of sight crosses a hillside.
@@ -1488,12 +1528,17 @@ function frame(now) {
   if (chunkManager)
     for (const { group, centerZ, plan } of chunkManager.chunks.values()) {
       const dz = centerZ - vehicle.pos.z;
-      group.visible = Math.abs(dz) < 78;
+      group.visible = Math.abs(dz - (classic ? camera.position.z - vehicle.pos.z : 0)) < 78;
+      group.userData.edge.visible = classic;
+      if (group.userData.grass)
+        group.userData.grass.visible = !classic || Math.abs(centerZ - camera.position.z) < 55;
       if (!group.visible) continue;
       const mat = group.userData.treeMat;
       if (!mat.userData.hooked) {
         mat.userData.hooked = true;
         mat.onBeforeCompile = (shader) => {
+          shader.uniforms.perspectiveMode = perspective;
+          shader.uniforms.aim = { value: orbit.pivot };
           shader.uniforms.car = { value: carRoot.position };
           shader.vertexShader =
             'varying vec3 wp;\n' +
@@ -1502,11 +1547,19 @@ function frame(now) {
               '#include <project_vertex>\nwp=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;',
             );
           shader.fragmentShader =
-            'uniform vec3 car; varying vec3 wp;\n' +
+            'uniform float perspectiveMode;uniform vec3 aim;uniform vec3 car; varying vec3 wp;\n' +
             shader.fragmentShader.replace(
               '#include <opaque_fragment>',
-              `float treeDistance=length(wp.xz-car.xz);
-          diffuseColor.a*=1.0-0.6*(1.0-smoothstep(3.6,5.4,treeDistance));
+              `if(perspectiveMode>.5){
+            vec3 beam=aim-cameraPosition;
+            vec3 point=wp-cameraPosition;
+            float t=dot(beam,point)/max(.001,dot(beam,beam));
+            float miss=length(point-t*beam);
+            float mask=(1.-smoothstep(.65,1.1,t))*(1.-smoothstep(.25+t*1.35,.52+t*1.8,miss));
+            diffuseColor.a*=1.-.6*mask;
+          }else{
+          float treeDistance=length(wp.xz-car.xz);
+          diffuseColor.a*=1.0-0.6*(1.0-smoothstep(3.6,5.4,treeDistance));}
           #include <opaque_fragment>`,
             );
         };

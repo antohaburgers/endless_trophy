@@ -3,7 +3,7 @@ import * as T from 'three';
 // Fixed, non-physical instance pools: fine droplets, visible clods, and tread fans.
 export function trail(root) {
   const geometry = new T.IcosahedronGeometry(1, 0),
-    material = new T.MeshBasicMaterial({ vertexColors: true }),
+    material = new T.MeshBasicMaterial(),
     dummy = new T.Object3D(),
     color = new T.Color();
   function pool(count) {
@@ -28,6 +28,7 @@ export function trail(root) {
     poolRef.next = (index + 1) % poolRef.particles.length;
     p.life = p.max = life;
     p.size = size;
+    p.floor = position.y - 0.035;
     p.p.copy(position);
     p.v.copy(velocity);
     poolRef.mesh.setColorAt(index, color.set(tint));
@@ -42,8 +43,8 @@ export function trail(root) {
       p.life -= dt;
       p.v.y -= 9.2 * dt;
       p.p.addScaledVector(p.v, dt);
-      if (p.p.y < 0.035) {
-        p.p.y = 0.035;
+      if (p.p.y < p.floor) {
+        p.p.y = p.floor;
         p.v.y *= -0.12;
         p.life = Math.min(p.life, 0.08);
       }

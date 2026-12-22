@@ -1,3 +1,4 @@
+import { foothills } from './Backdrop.js';
 import * as T from 'three';
 import { mulberry32 } from '../world/noise.js';
 
@@ -39,6 +40,10 @@ export function terrainColor(plan, x, z, h, n) {
 }
 
 export function decorate(group, plan) {
+  const sight = (group.userData.sight = []);
+  const edge = (group.userData.edge = foothills(plan.index));
+  edge.visible = false;
+  group.add(edge);
   const rand = mulberry32(plan.seed ^ Math.imul(plan.index, 51947)),
     batches = new Map();
   const mat = new T.MeshStandardMaterial({ flatShading: true, roughness: 0.92 });
@@ -51,6 +56,7 @@ export function decorate(group, plan) {
     g: new T.ConeGeometry(1, 1, 4),
   };
   function put(k, c, x, y, z, w, h, l, rx = 0, rz = 0, ry = rand() * 6.28, isTree = false) {
+    if (k === 'r' && w > 1) sight.push({ x, y, z, r: Math.max(w, h, l) * 0.92 + 0.19 });
     const batch = isTree ? `tree:${k}` : k;
     if (!batches.has(batch)) batches.set(batch, []);
     dummy.position.set(x, y, z);
@@ -65,6 +71,7 @@ export function decorate(group, plan) {
   };
   const { heightAt: H, trees, riverZ, routeAtZ: path, type } = plan;
   function tree(x, y, z, h, r, i) {
+    sight.push({ x, y, z, height: h * 0.66, r: r + 0.21 });
     const kind = i % 6;
     const pine = kind < 3,
       base = pine ? [0x185846, 0x2c6650, 0x376646][kind] : [0x618636, 0x88a43b, 0xcb9033][kind - 3];
@@ -153,7 +160,7 @@ export function decorate(group, plan) {
     const x = t.x * 0.91,
       z = t.z + 0.5,
       y = H(x, z);
-      putTree('t', 0x845335, x, y + 0.23, z, 0.26, 0.56, 0.26);
+    putTree('t', 0x845335, x, y + 0.23, z, 0.26, 0.56, 0.26);
     putTree('t', 0xe3b572, x, y + 0.52, z, 0.174, 0.016, 0.174);
     for (let j = 0; j < 3; j++)
       putTree('t', 0x69402a, x + 0.29 * j, y + 0.08, z - 0.36, 0.039, 0.78, 0.037, 1.44);
@@ -199,7 +206,12 @@ export function decorate(group, plan) {
         0,
       );
   const meshes = [];
-  const treeMat = new T.MeshStandardMaterial({ flatShading: true, roughness: 0.92, transparent: true, depthWrite: false });
+  const treeMat = new T.MeshStandardMaterial({
+    flatShading: true,
+    roughness: 0.92,
+    transparent: true,
+    depthWrite: false,
+  });
   for (const [k, list] of batches) {
     const isTree = k.startsWith('tree:');
     const m = new T.InstancedMesh(geo[isTree ? k.slice(5) : k], isTree ? treeMat : mat, list.length);
@@ -207,6 +219,20 @@ export function decorate(group, plan) {
       m.setMatrixAt(i, matrix);
       m.setColorAt(i, color.set(c));
     });
+    if (k === 'g') {
+      group.userData.grass = m;
+      m.material = mat.clone();
+      m.material.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+          #include <begin_vertex>
+          vec3 center=(modelMatrix*instanceMatrix[3]).xyz;
+          transformed *= smoothstep(.54,1.04,distance(center,cameraPosition));
+        `,
+        );
+      };
+    }
     m.castShadow = k !== 'g';
     m.receiveShadow = true;
     m.userData.isTree = isTree;

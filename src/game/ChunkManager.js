@@ -269,6 +269,9 @@ export class ChunkManager {
     }
     this.root.remove(chunk.group);
     chunk.group.userData.mat.dispose();
+    chunk.group.userData.grass?.material.dispose();
+    chunk.group.userData.treeMat.dispose()
+    chunk.group.userData.edge.material.dispose()
     chunk.group.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
       if (o.geometry && ![this.rockGeo].includes(o.geometry)) o.geometry.dispose();

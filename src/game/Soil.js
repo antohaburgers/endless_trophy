@@ -138,12 +138,13 @@ export class Soil {
               Math.abs(mm - (this.cells.get(key(i, j + 1)) || 0)),
             ) * 0.001,
             lip = clamp(neighbor / 0.038, 0, 1),
-            tint = h > 0 ? 1 - Math.min(0.72, h * 2.45) : h < 0 ? 1.14 : 1,
+            // Render compression and raised edges from actual signed rut depth.
+            tint = h > 0 ? 1 - Math.min(0.74, h * 7.5) : h < 0 ? 1 + Math.min(.38,-h*9) : 1,
             mudTint = h > 0 ? clamp(h * 2.8, 0, 0.78) : 0,
             base = 3 * q;
-          c.array[base] = tile.paint[base] * tint * (1 - 0.18 * mudTint) + 0.27 * mudTint;
-          c.array[base + 1] = tile.paint[base + 1] * tint * (1 - 0.2 * mudTint) + 0.16 * mudTint + lip * 0.055;
-          c.array[base + 2] = tile.paint[base + 2] * tint * (1 - 0.22 * mudTint) + 0.105 * mudTint + lip * 0.035;
+          c.array[base] = tile.paint[base] * tint * (1 - 0.18 * mudTint) + 0.068 * mudTint;
+          c.array[base + 1] = tile.paint[base + 1] * tint * (1 - 0.2 * mudTint) + 0.037 * mudTint + lip * 0.012;
+          c.array[base + 2] = tile.paint[base + 2] * tint * (1 - 0.22 * mudTint) + 0.023 * mudTint + lip * 0.007;
         }
       p.needsUpdate = c.needsUpdate = true;
       g.computeVertexNormals();
