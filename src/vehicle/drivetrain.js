@@ -387,7 +387,7 @@ export class Drivetrain {
       const lowR = this.range === 'low' ? 250 : 0;
       const sr = P.engine.shiftRpm || 4800;
       const up = 1650 + lowR + (sr - 1650) * Math.pow(t, 1.3);
-      const down = 1050 + (0.625 * sr - 1050) * Math.pow(t, 1.6);
+      const down = 1050 + ((P.auto.down ?? 0.625 * sr) - 1050) * Math.pow(t, 1.6);
       const g = this.autoGear;
       if (g < P.auto.ratios.length && rpmAt(g) > up && rpmAt(g + 1) > 1150) {
         this.autoGear = g + 1; this.shift = { t: 0 }; this.sinceShift = 0;

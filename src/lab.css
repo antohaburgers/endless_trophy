@@ -755,3 +755,10 @@ body:not(.lab) #testSetup,
 .preparing .pause-card{width:min(380px,45vw);overflow:auto;max-height:95dvh}
 #prep{grid-template-columns:100%}
 @media(orientation:portrait){.preparing .pause-card{width:94vw}}
+#prep.advanced>:is(label,#story,#paints,#role){display:none}
+#category{width:160px!important;font-weight:700!important}
+#bench strong{color:#ffcb66;font-size:13px}
+#bench>.bank:first-child{position:sticky;top:0;z-index:2;background:#102e27;padding:4px;border-radius:10px}
+#bench>.bank:first-child label{flex:1}
+#prep #trackTest{background:#ffcf77;color:#152f29;font-weight:bold}
+#prep input,#prep select{touch-action:manipulation}

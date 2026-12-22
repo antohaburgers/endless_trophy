@@ -1,4 +1,4 @@
-import {motorMenu,el} from './game/Editor.js';import {dyno} from './game/Motors.js';let lab=false;
+import {garage} from './game/Garage.js';import {dyno} from './game/Motors.js';let toLab=false;
 import { Classic } from './game/Classic.js';
 import { skyDome } from './game/Backdrop.js';
 import { deform } from './game/Soil.js';
@@ -706,7 +706,7 @@ function switchMode(range) {
   const d = vehicle.drivetrain;
   const rear = d.rwd;
   const low = d.range === 'low';
-  if (!selectDrive(vehicle, range ? !rear && !low : low, together(range ? d.frontLock : !d.frontLock)))
+  if (!selectDrive(vehicle, range ? !rear && !low : low, together(range ? (d.requested??d.frontLock) : !(d.requested??d.frontLock))))
     message('Сбавь скорость до 4 км/ч и отпусти газ');
   else if (physics.drive.layout === 'parttime' && (range ? low : rear)) d.toggleRwd(vehicle.speed);
   driveHUD();
@@ -725,9 +725,9 @@ function clearPreview() {
 }
 function previewCar() {
   clearPreview();
-  const bench=$('#bench');bench.replaceChildren();el(bench,'button',lab?'Назад':'Engine Lab',()=>{lab=!lab;previewCar()});motorMenu(bench,draft,previewCar,lab)
   const p = configure(draft),
     m = rig(p);
+  garage($('#bench'),draft,p,next=>{draft=next;previewCar()},()=>{toLab=true;$('#depart').click()})
   preview = m.root;
   const f = p.profile,
     ride = staticRide(p);
@@ -755,7 +755,7 @@ function previewCar() {
   }
 }
 function openPrep() {
-  draft = { ...config };
+  draft = structuredClone(config);
   $('#prep').parentElement.scrollTop = 0;
   previewAngle = 0;
   detail = false;
@@ -804,6 +804,8 @@ function bindExtras() {
   for (const key of ['size', 'rate', 'lift'])
     $('#' + key).onchange = (e) => {
       draft[key] = Number(e.target.value);
+      if(key==='rate'&&draft.parts)for(const k of ['k0','k1','bump0','bump1','rebound0','rebound1'])delete draft.parts[k]
+      if(key==='size'&&draft.parts?.rimRadius>draft.size*.0127-.075)delete draft.parts.rimRadius
       previewCar();
     };
   $('#testSetup').onclick = $('#newJourney').onclick = openPrep;
@@ -820,7 +822,8 @@ function bindExtras() {
       localStorage.setItem('et-kit', JSON.stringify(config));
     } catch {}
     closePrep();
-    if (gameMode === 'lab') {
+    if (toLab || gameMode === 'lab') {
+      if(toLab){testIndex=3;station=station??24;toLab=false}
       startWorld('lab');
       setPaused(false);
     } else {
@@ -1598,7 +1601,7 @@ function setupSettings() {
   try {
     saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
   } catch {}
-  const cfg = { ...defaults, ...saved, pressure: prefs.psi, spring: defaults.spring };
+  const cfg = { ...defaults, ...(physics.tuned?{}:saved), pressure: prefs.psi, spring: defaults.spring };
   const fields = {
     mass: ['mass', 600, 3500, 50],
     spring: ['spring', 10000, 100000, 1000],
@@ -1626,7 +1629,7 @@ function setupSettings() {
       }
     }
     try {
-      localStorage.setItem(storageKey, JSON.stringify(cfg));
+      if(!physics.tuned)localStorage.setItem(storageKey, JSON.stringify(cfg));
     } catch {}
     for (const [id, [key]] of Object.entries(fields)) {
       $(`#${id}Val`).textContent = Number(cfg[key]).toFixed(key === 'steering' || key === 'grip' ? 2 : 0);
@@ -1658,7 +1661,7 @@ function setupSettings() {
   $('#import').onchange = async (e) => {
     try {
       const data = JSON.parse(await e.target.files[0].text());
-      for (const key of Object.keys(defaults)) if (Number.isFinite(data[key])) cfg[key] = data[key];
+      for (const key of Object.keys(defaults)) if (Number.isFinite(data[key]) && data[key]>=fields[key][1] && data[key]<=fields[key][2]) cfg[key] = data[key];
       apply();
     } catch {
       alert('Invalid vehicle config JSON');

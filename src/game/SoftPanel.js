@@ -32,7 +32,7 @@ export function fitTyres(P) {
     stored = JSON.parse(localStorage.getItem(tyreKey) || '{}') || {};
   } catch {}
   for (const k of tyreKeys) {
-    prefs[k] = stored[k] ?? base[k];
+    prefs[k] = P.tuned ? base[k] : stored[k] ?? base[k];
     const el = $('#soft-' + k);
     if (el) el.value = el.parentElement.querySelector('output').value = prefs[k];
   }
