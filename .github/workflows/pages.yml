@@ -20,7 +20,7 @@ jobs:
           node-version: 22
       - name: Restore source archive
         run: |
-          cat source.parts/part-* | base64 --decode > /tmp/endless-trophy.tar.gz
+          cat source.parts/part-* > /tmp/endless-trophy.tar.gz
           tar -xzf /tmp/endless-trophy.tar.gz -C .
       - run: npm ci
       - run: npm run build
