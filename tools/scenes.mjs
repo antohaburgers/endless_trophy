@@ -1,28 +1,32 @@
 import { makeChunkPlan } from '../src/game/WorldGenerator.js';
 const scenes = {};
 for (const [name, i, z] of [
-  ['forest', 0, -2],
-  ['rock', 2, 1],
-  ['water', 7, 7.2],
-  ['fork', 8, 10],
-  ['mud', 4, 3],
-  ['flex', 2, 2],
-  ['flip', 0, 0],
+  ['wash', 1, 10],
+  ['logs', 2, 6],
+  ['mud', 3, 10],
+  ['rocks', 5, 12],
+  ['river', 6, 13],
+  ['snake', 7, 14],
+  ['ridge', 8, 6],
+  ['down', 9, 9],
+  ['fork', 11, 20],
+  ['steps', 12, 16],
+  ['jump', 16, 12],
 ]) {
   const seed = 42,
-    p = makeChunkPlan(seed, i),
-    r = p.rocks[6];
-  const Z = name === 'flex' ? r.z + 1.48 : z;
-  const x = name === 'flex' ? r.x - 1.58 : p.routeAtZ(Z);
-  const position = { x, y: p.heightAt(x, Z) + (name === 'flex' ? 0.32 : name === 'flip' ? 2.3 : 0.09), z: Z };
+    p = makeChunkPlan(seed, i);
+  const x = i === 7 ? 6 : p.routeAtZ(z);
+  const position = { x, y: p.heightAt(x, z) + 0.135, z };
   scenes[name] = {
     seed,
+    generator: 4,
     version: 1,
     originIndex: i,
-    distance: i * 40 - Z,
+    distance: i * 60 - z,
     position,
-    lastSafe: { position: { x: p.routeAtZ(Z), y: p.heightAt(p.routeAtZ(Z), Z) + 0.1, z: Z }, yaw: 0 },
-    rotation: name === 'flip' ? [0, 0, 1, 0] : [0, 0, 0, 1],
+    yaw: i === 7 ? 1.57 : 0,
+    low: i !== 16,
+    locked: i === 5,
   };
 }
 console.log(JSON.stringify(scenes));

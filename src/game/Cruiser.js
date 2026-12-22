@@ -5,8 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export function cruiser(P) {
   const root = new T.Group(),
     parts = [];
-  const paint = 0x116044,
-    highlight = 0x277e59,
+  const paint = P.paint ?? 0x116044,
+    highlight = paint === 0x116044 ? 0x277e59 : new T.Color(paint).multiplyScalar(1.35),
     trim = 0x182529,
     glass = 0x264052,
     steel = 0xbac6b7,
@@ -86,12 +86,14 @@ export function cruiser(P) {
     box(trim, d * 0.885, 1.11, 0.144, 0.019, 0.047, 4.19);
     box(highlight, d * 0.888, 1.29, 0.73, 0.017, 0.031, 3.12);
     for (const ax of P.axles) {
+      box(trim, d * 0.63, 0.79, ax.z, 0.09, 0.48, 1.04, 0.04);
+      box(paint, d * 0.856, 1.011, ax.z, 0.065, 0.1, 0.54, 0.026);
       for (let i = -4; i <= 4; i++) {
         const a = (i * pi) / 9;
         box(
           trim,
           d * 0.855,
-          0.484 + 0.53 * Math.cos(a),
+          0.484 + (P.tire.radius - 0.42) + 0.53 * Math.cos(a),
           ax.z + 0.53 * Math.sin(a),
           0.266,
           0.086,
@@ -115,7 +117,7 @@ export function cruiser(P) {
   root.add(bake());
   const R = P.tire.radius,
     W = P.tire.width;
-  tube(rubber, 0, 0, 0, R - 0.024, W - 0.01, half);
+  tube(rubber, 0, 0, 0, R - 0.024, W - 0.065, half);
   for (let i = 0; i < 28; i++) {
     const a = (i * 2 * pi) / 28;
     for (const d of [-1, 1])
@@ -133,12 +135,28 @@ export function cruiser(P) {
       );
   }
   for (const d of [-1, 1]) {
-    tube(steel, d * W * 0.49, 0, 0, 0.225, 0.03, half);
-    tube(trim, d * W * 0.55, 0, 0, 0.182, 0.02, half);
-    tube(steel, d * W * 0.6, 0, 0, 0.075, 0.036, half);
+    const lip = d * (W * 0.5 + 0.012);
+    add(new T.RingGeometry(0.21, R - 0.044, 28), rubber, (d * W) / 2, 0, 0, 0, d * half);
+    add(new T.CylinderGeometry(R - 0.044, R - 0.044, 0.04, 28, 1, true), rubber, d * 0.115, 0, 0, 0, 0, half);
+    add(
+      new T.CylinderGeometry(0.21, 0.21, 0.073, 24, 1, true).rotateZ(half).scale(-1, 1, 1),
+      0xc6cfd0,
+      d * 0.108,
+      0,
+      0,
+    );
+    tube(0x283137, d * 0.109, 0, 0, 0.203, 0.013, half);
+    add(new T.TorusGeometry(0.207, 0.018, 6, 28), 0xeff4f4, lip, 0, 0, 0, half);
+    tube(steel, d * 0.138, 0, 0, 0.087, 0.03, half);
+    tube(trim, d * 0.16, 0, 0, 0.05, 0.034, half);
+    tube(0xc2c8cb, d * 0.178, 0, 0, 0.036, 0.009, half);
+    for (let i = 0; i < 5; i++) {
+      const a = (i * 2 * pi) / 5;
+      box(0xe2e7e9, d * 0.119, 0.136 * Math.cos(a), 0.136 * Math.sin(a), 0.035, 0.138, 0.066, 0.008, a);
+    }
     for (let i = 0; i < 6; i++) {
       const a = (i * pi) / 3;
-      box(steel, d * W * 0.59, 0.112 * Math.cos(a), 0.112 * Math.sin(a), 0.02, 0.155, 0.05, 0, a);
+      tube(0x44474a, d * 0.16, 0.066 * Math.cos(a), 0.066 * Math.sin(a), 0.012, 0.025, half);
     }
   }
   const tire = bake(),

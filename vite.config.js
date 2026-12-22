@@ -1,3 +1,6 @@
+import { parseFile } from 'music-metadata';
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import { defineConfig } from 'vite';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -6,12 +9,26 @@ const version = process.env.VITE_APP_VERSION || process.env.GITHUB_SHA || 'local
 function pwaBuildMetadata() {
   return {
     name: 'endless-trophy-pwa-metadata',
-    closeBundle() {
+    async closeBundle() {
       const out = resolve('dist');
+      const tracks = [];
+      for (const name of readdirSync(join(out, 'music')).sort()) {
+        if (!/\.mp3$/i.test(name)) continue;
+        const path = join(out, 'music', name);
+        const hash = createHash('sha256');
+        for await (const chunk of createReadStream(path)) hash.update(chunk);
+        const { common } = await parseFile(path, { skipCovers: true }).catch(() => ({ common: {} }));
+        tracks.push({
+          title: [common.artist, common.title || name.slice(0, -4)].filter(Boolean).join(' — '),
+          src: 'music/' + encodeURIComponent(name) + '?v=' + hash.digest('hex').slice(0, 16),
+        });
+      }
+      writeFileSync(join(out, 'tracks.json'), JSON.stringify(tracks));
       const files = [];
       const visit = (dir) => {
         for (const entry of readdirSync(dir, { withFileTypes: true })) {
           const full = join(dir, entry.name);
+          if (entry.name === 'music') continue;
           if (entry.isDirectory()) visit(full);
           else if (relative(out, full).replaceAll('\\', '/') !== 'sw.js')
             files.push(`./${relative(out, full).replaceAll('\\', '/')}`);

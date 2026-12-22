@@ -1,6 +1,6 @@
-# Endless Trophy — v0.3 · Forest expedition
+# Endless Trophy — v0.4 · True Offroad
 
-An isometric off-road journey built around the v0.1 vehicle solver. Drive through a narrow, procedural forest corridor, take the branch you prefer, return along the route, or recover the vehicle from its last safe position. The original proving ground remains available from the pause menu.
+An isometric off-road journey built around the v0.1 vehicle solver. Drive through a procedural forest corridor, take the branch you prefer, return along the route, or recover the vehicle from its last safe position. The original proving ground remains available from the pause menu.
 
 [Play Endless Trophy](https://antohaburgers.github.io/endless_trophy/)
 
@@ -14,13 +14,13 @@ npm ci
 npm run dev
 ```
 
-Open the Vite URL in a desktop browser or iPhone Safari. On mobile, steer with the left stick and use the two buttons at the right. On desktop use **W/S** or the arrow keys to drive, **A/D** to steer, **Space** for the handbrake, **C** for the camera, **R** to recover, **P/Esc** for pause, and **F** for developer settings. In the pause menu, open the Physics Yard to return to the v0.1 test polygon.
+Open the Vite URL in a desktop browser or iPhone Safari. On mobile, touch free space and drag horizontally to steer and use the two buttons at the right. On desktop use **W/S** or the arrow keys to drive, **A/D** to steer, **Space** for the handbrake, **C** for the camera, **R** to recover, **P/Esc** for pause, and **F** for developer settings. In the pause menu, open the Physics Yard to return to the v0.1 test polygon.
 
 ## World and saving
 
-The first journey streams five 25 × 40 m chunks around the vehicle. Chunk plans use a seed and global integer index, so scenery and route choices repeat when revisiting a section. Eight templates appear in a 10-chunk rhythm: forest road, glade, rocky ground, forest thicket, mud, hills, river crossing, and fork. Roughly 40% are calm, 40% moderate, and 20% hard; the two hard templates are separated. Roads and terrain share deterministic edge samples. Chunks outside the active window release their Rapier colliders and Three.js geometry.
+Five 50 × 60 m terrain meshes share their surface with Rapier. A seeded 20-section cycle mixes washouts, fords, logs, rock gardens, switchbacks, ledges and jumps. Start a journey to configure the vehicle, rotate it by dragging and inspect the rims. Shift range or toggle LOCK at walking speed with low wheel slip. The pause menu includes statistics and a proving ground which does not replace the saved journey.
 
-Progress, seed, distance, position, orientation, recovery point, and graphics setting are saved locally. The physics yard does not replace the saved journey.
+Legacy journeys keep a backup and resume on a section approach. Add licensed MP3 files to public/music/ and rebuild. The build reads ID3 metadata and produces tracks.json. The player in Pause loads selected songs on demand.
 
 ## Verification
 
@@ -31,9 +31,11 @@ npm run pwatest
 npm run simtest
 node tools/height-test.mjs
 node tools/journey-test.mjs
+node tools/rig04.mjs
+node tools/replay.mjs
 ```
 
-`worldtest` checks 244 deterministic chunk plans across four seeds, route passability, edge heights and road tangents, Rapier heightfield creation, rebase continuity, and collider cleanup. `pwatest` checks the generated standalone manifest and that every required offline asset appears in the build precache list. The inherited physics suite checks vehicle regressions; it does not prove a real-device frame rate.
+`worldtest` checks 400 deterministic chunk plans across five seeds, route passability, edge heights and road tangents, Rapier terrain mesh creation, rebase continuity, and collider cleanup. `pwatest` checks the generated standalone manifest and that every required offline asset appears in the build precache list. The inherited physics suite checks vehicle regressions; it does not prove a real-device frame rate.
 
 ## Physics baseline and provenance
 
@@ -44,7 +46,7 @@ The solver remains on its original 240 Hz step with the existing multi-ray tyre 
 ## Known limitations
 
 - Terrain uses a compact low-poly heightfield and continuous vertex-coloured trails. The passability check is a conservative route clearance check, not a full vehicle simulation for each seed.
-- The river uses the existing water surface tire coefficients and a simple bridge. There is no buoyancy, current force, or new mud deformation in this version.
+- The river uses the existing water surface tire coefficients and multiple fords. There is no buoyancy, current force, or new mud deformation in this version.
 - PWA cache generation and required-file coverage are checked in the build. Installation, offline restart, update handoff, and long-session memory have not been tested on a physical iPhone 13 Pro Max.
 - No iPhone FPS result is claimed. Desktop simulation tests are not mobile performance measurements.
 - The developer settings panel is retained from the lab; graphics quality has Auto/Light/High options. Full graphics, sound, and control settings are still limited.

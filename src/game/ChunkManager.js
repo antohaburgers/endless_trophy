@@ -27,7 +27,8 @@ export class ChunkManager {
     this.colors = {
       grass: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1 }),
       water: new THREE.MeshStandardMaterial({
-        color: 0x269e9c,
+        color: 0xffffff,
+        vertexColors: true,
         roughness: 0.24,
         metalness: 0,
         transparent: true,
@@ -35,7 +36,13 @@ export class ChunkManager {
         depthWrite: false,
       }),
       rock: new THREE.MeshStandardMaterial({ flatShading: true, color: 0x887e71, roughness: 1 }),
-      bridge: new THREE.MeshStandardMaterial({ color: 0x8c704d, roughness: 0.9 }),
+      pool: new THREE.MeshStandardMaterial({
+        color: 0x658c83,
+        roughness: 0.23,
+        transparent: true,
+        opacity: 0.69,
+        depthWrite: false,
+      }),
     };
     this.rockGeo = new THREE.IcosahedronGeometry(1, 1);
     const pos = this.rockGeo.attributes.position;
@@ -45,7 +52,6 @@ export class ChunkManager {
         z = pos.getZ(i);
       pos.setXYZ(i, x + 0.13 * y, Math.min(0.79, y + 0.16 * x * z), z + 0.13 * x * y);
     }
-    this.bridgeGeo = new THREE.BoxGeometry(1, 1, 1);
   }
 
   localCenter(index) {
@@ -53,7 +59,7 @@ export class ChunkManager {
   }
 
   update(distance, vehicle = null) {
-    const current = Math.floor((distance + 20) / WORLD_CONFIG.chunkLength);
+    const current = Math.floor((distance + 30) / WORLD_CONFIG.chunkLength);
     const radius = Math.floor(WORLD_CONFIG.activeChunks / 2),
       wanted = new Set();
     for (let k = -radius; k <= radius; k++) wanted.add(current + k);
@@ -63,34 +69,40 @@ export class ChunkManager {
       const delta = this.rebase(current);
       if (vehicle && delta) vehicle.shift(0, -delta);
     }
+    // Only numerical data is staged. No sixth scene or physics body is created.
+    if (vehicle) {
+      const delta = distance - current * 60;
+      if (Math.abs(delta) > 3) this.stage(current + Math.sign(delta) * 3);
+    }
     return current;
   }
 
-  add(index) {
-    const { THREE: T, RAPIER } = this,
-      plan = makeChunkPlan(this.seed, index),
-      centerZ = this.localCenter(index);
-    const group = new T.Group();
-    group.position.z = centerZ;
-    group.name = `chunk-${index}-${plan.type}`;
+  *bake(index) {
+    const plan = makeChunkPlan(this.seed, index);
     const nx = WORLD_CONFIG.gridX,
-      nz = WORLD_CONFIG.gridZ,
-      heights = new Float32Array(nx * nz);
+      nz = WORLD_CONFIG.gridZ;
+    const samples = new Array(nx * nz),
+      wet = new Float32Array(nx * nz);
     const vertices = new Float32Array(nx * nz * 3),
       colors = new Float32Array(nx * nz * 3),
       indices = [];
-    for (let ix = 0; ix < nx; ix++)
+    for (let ix = 0; ix < nx; ix++) {
+      if (ix % 4 === 0) yield;
       for (let iz = 0; iz < nz; iz++) {
         const x = -WORLD_CONFIG.width / 2 + (ix * WORLD_CONFIG.width) / (nx - 1),
-          z = 20 - (iz * WORLD_CONFIG.chunkLength) / (nz - 1);
-        const h = plan.heightAt(x, z),
+          z = 30 - (iz * WORLD_CONFIG.chunkLength) / (nz - 1);
+        const n = plan.near(x, z),
+          h = plan.heightAt(x, z, n),
           i = ix * nz + iz;
-        heights[ix * nz + nz - 1 - iz] = h / WORLD_CONFIG.heightScale - 0.5;
         vertices[i * 3] = x;
         vertices[i * 3 + 1] = h;
         vertices[i * 3 + 2] = z;
-        terrainColor(plan, x, z, h).toArray(colors, i * 3);
+        const surface = plan.surface(x, z, h, n);
+        samples[i] = SURFACES[surface];
+        wet[i] = +(surface === 'mud');
+        terrainColor(plan, x, z, h, n).toArray(colors, i * 3);
       }
+    }
     for (let ix = 0; ix < nx - 1; ix++)
       for (let iz = 0; iz < nz - 1; iz++) {
         const a = ix * nz + iz,
@@ -99,14 +111,23 @@ export class ChunkManager {
           d = b + 1;
         indices.push(a, b, c, b, d, c);
       }
-    const wet = new Float32Array(nx * nz);
-    if (plan.mud)
-      for (let i = 0; i < wet.length; i++) {
-        const x = vertices[3 * i],
-          z = vertices[3 * i + 2],
-          m = plan.mud;
-        if (((x - m.x) / m.rx) ** 2 + ((z - m.z) / m.rz) ** 2 < 0.87) wet[i] = 1;
-      }
+    return { plan, vertices, colors, samples, indices, wet };
+  }
+  stage(index) {
+    if (!this.pending || this.pending.index !== index) this.pending = { index, steps: this.bake(index) };
+    const job = this.pending;
+    if (!job.result) job.result = job.steps.next().value;
+    return job.result;
+  }
+  add(index) {
+    while (!this.stage(index)) {}
+    const { plan, vertices, colors, samples, indices, wet } = this.pending.result;
+    this.pending = null;
+    const { THREE: T, RAPIER } = this,
+      centerZ = this.localCenter(index);
+    const group = new T.Group();
+    group.position.z = centerZ;
+    group.name = `chunk-${index}-${plan.type}`;
     const terrainGeo = new T.BufferGeometry();
     terrainGeo.setAttribute('wet', new T.BufferAttribute(wet, 1));
     terrainGeo.setAttribute('position', new T.BufferAttribute(vertices, 3));
@@ -121,15 +142,13 @@ export class ChunkManager {
       RAPIER.RigidBodyDesc.fixed().setTranslation(0, WORLD_CONFIG.heightScale / 2, centerZ),
     );
     const terrainCollider = this.world.createCollider(
-      RAPIER.ColliderDesc.heightfield(nz - 1, nx - 1, heights, {
-        x: WORLD_CONFIG.width,
-        y: WORLD_CONFIG.heightScale,
-        z: WORLD_CONFIG.chunkLength,
-      }).setFriction(0.84),
+      RAPIER.ColliderDesc.trimesh(vertices, new Uint32Array(indices), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES)
+        .setTranslation(0, -WORLD_CONFIG.heightScale / 2, 0)
+        .setFriction(0.84),
       body,
     );
     const colliderHandles = [terrainCollider.handle];
-    this.colliderMap.set(terrainCollider.handle, { plan, centerZ });
+    this.colliderMap.set(terrainCollider.handle, { plan, centerZ, samples });
 
     decorate(group, plan);
     plan.trees.forEach((tree) => {
@@ -149,14 +168,15 @@ export class ChunkManager {
     rocks.count = plan.rocks.length;
     plan.rocks.forEach((rock, i) => {
       const y = plan.heightAt(rock.x, rock.z);
-      DUMMY.position.set(rock.x, y + rock.radius * 0.68, rock.z);
-      DUMMY.scale.set(rock.radius * 1.15, rock.radius * 1.22, rock.radius * 1.08);
+      DUMMY.position.set(rock.x, y - rock.radius * rock.sunk, rock.z);
+      DUMMY.scale.set(rock.radius, rock.radius, rock.radius);
       DUMMY.rotation.set(0.38 * (i % 3), i * 1.13, 0.08);
       DUMMY.updateMatrix();
       rocks.setMatrixAt(i, DUMMY.matrix);
+      if (rock.radius < 0.125) return;
       const collider = this.world.createCollider(
         RAPIER.ColliderDesc.ball(rock.radius)
-          .setTranslation(rock.x, y + rock.radius - WORLD_CONFIG.heightScale / 2, rock.z)
+          .setTranslation(rock.x, y - rock.radius * rock.sunk - WORLD_CONFIG.heightScale / 2, rock.z)
           .setFriction(0.9),
         body,
       );
@@ -166,27 +186,41 @@ export class ChunkManager {
     rocks.castShadow = rocks.receiveShadow = true;
     group.add(rocks);
 
+    for (const { x, y, z, r, angle, length } of plan.logs) {
+      const q = new T.Quaternion().setFromEuler(new T.Euler(0, angle, Math.PI / 2, 'YXZ'));
+      const col = this.world.createCollider(
+        RAPIER.ColliderDesc.cylinder(length / 2, r)
+          .setRotation(q)
+          .setTranslation(x, y - WORLD_CONFIG.heightScale / 2, z),
+        body,
+      );
+      colliderHandles.push(col.handle);
+      this.colliderSurface.set(col.handle, SURFACES.wood);
+    }
+    for (const pool of plan.pools) {
+      const disk = new T.Mesh(new T.CircleGeometry(1, 24), this.colors.pool);
+      disk.rotation.x = -Math.PI / 2;
+      disk.scale.set(pool.rx * 0.81, pool.rz * 0.81, 1);
+      disk.position.set(pool.x, pool.y, pool.z);
+      group.add(disk);
+    }
     if (plan.riverZ !== null) {
-      const water = new T.Mesh(new T.PlaneGeometry(WORLD_CONFIG.width, 5.2, 100, 40), this.colors.water);
+      const water = new T.Mesh(new T.PlaneGeometry(50, plan.span + 4, 80, 40), this.colors.water);
+      const pos = water.geometry.attributes.position,
+        c = new T.Color(),
+        tones = new Float32Array(pos.count * 3);
+      for (let j = 0; j < pos.count; j++) {
+        const x = pos.getX(j),
+          z = plan.riverZ - pos.getY(j);
+        const bed = plan.heightAt(x, z);
+        c.set(0x126378)
+          .lerp(new T.Color(0x4ec4b2), Math.min(1, Math.max(0, (bed + 1.06) * 0.96)))
+          .toArray(tones, j * 3);
+      }
+      water.geometry.setAttribute('color', new T.BufferAttribute(tones, 3));
       water.rotation.x = -Math.PI / 2;
       water.position.set(0, 0.34, plan.riverZ);
       group.add(water);
-      const bx = plan.routeAtZ(plan.riverZ) + plan.bridgeShift,
-        deckY = 0.62;
-      const deck = new T.Mesh(this.bridgeGeo, this.colors.bridge);
-      deck.position.set(bx, deckY, plan.riverZ);
-      deck.scale.set(3.9, 0.26, 5.2);
-      deck.updateMatrix();
-      deck.matrixAutoUpdate = false;
-      group.add(deck);
-      const bridgeCol = this.world.createCollider(
-        RAPIER.ColliderDesc.cuboid(1.95, 0.13, 2.6)
-          .setTranslation(bx, deckY - WORLD_CONFIG.heightScale / 2, plan.riverZ)
-          .setFriction(0.8),
-        body,
-      );
-      this.colliderSurface.set(bridgeCol.handle, SURFACES.wood);
-      colliderHandles.push(bridgeCol.handle);
     }
     this.root.add(group);
     this.chunks.set(index, { index, plan, group, body, terrainCollider, centerZ, colliderHandles });
@@ -199,7 +233,7 @@ export class ChunkManager {
     chunk.group.userData.mat.dispose();
     chunk.group.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
-      if (o.geometry && ![this.rockGeo, this.bridgeGeo].includes(o.geometry)) o.geometry.dispose();
+      if (o.geometry && ![this.rockGeo].includes(o.geometry)) o.geometry.dispose();
     });
     this.world.removeRigidBody(chunk.body);
     for (const handle of chunk.colliderHandles) {
@@ -219,19 +253,9 @@ export class ChunkManager {
     const { plan, centerZ } = found,
       z = point.z - centerZ,
       x = point.x;
-    if (plan.riverZ !== null && Math.abs(z - plan.riverZ) < 2.7) {
-      const bridgeX = plan.routeAtZ(plan.riverZ) + plan.bridgeShift;
-      if (Math.abs(x - bridgeX) > 2.05) return SURFACES.water;
-    }
-    if (plan.mud && ((x - plan.mud.x) / plan.mud.rx) ** 2 + ((z - plan.mud.z) / plan.mud.rz) ** 2 < 1)
-      return SURFACES.mud;
-    if (
-      (plan.type === 'fork' ? [-1, 1] : [0]).some(
-        (b) => Math.abs(x - plan.routeAtZ(z, b)) < (b ? 1.48 : 2.12),
-      )
-    )
-      return SURFACES.dirt;
-    return plan.type === 'rocky' && Math.abs(x) < 8 ? SURFACES.rock : SURFACES.grass;
+    return (
+      found.samples[Math.round((x + 25) * 2) * WORLD_CONFIG.gridZ + Math.round((30 - z) * 2)] || SURFACES.dirt
+    );
   }
 
   rebase(newOrigin) {
@@ -251,8 +275,8 @@ export class ChunkManager {
 
   dispose() {
     for (const [index, chunk] of [...this.chunks]) this.remove(index, chunk);
+    this.pending = null;
     for (const mat of Object.values(this.colors)) mat.dispose();
     this.rockGeo.dispose();
-    this.bridgeGeo.dispose();
   }
 }

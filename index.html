@@ -34,6 +34,8 @@
           <option value='{"x":-13,"y":2,"z":-45}'>Подъёмы</option>
           <option value='{"x":20,"y":1.35,"z":-80}'>Вода / грязь</option>
         </select>
+        <button id="range" aria-label="Ряд трансмиссии">4H</button>
+        <button id="lock" aria-pressed="false">LOCK</button>
         <button id="cam" type="button">Камера</button>
         <button id="reset" type="button">СБРОС</button>
         <button id="labToggle" type="button">ПОЛИГОН</button>
@@ -83,15 +85,63 @@
               <option value="high">Качество</option>
             </select></label
           >
+          <label
+            >Обзор<select id="zoom">
+              <option value="1">Близкий</option>
+              <option selected value="1.3">Стандартный</option>
+              <option value="1.55">Дальний</option>
+            </select></label
+          >
+          <label>Руль<input id="sensitivity" type="range" min=".5" max="2" step=".1" value="1" /></label>
           <label>Кнопки на экране<input id="buttonsOn" type="checkbox" /></label>
           <label>Звук<input id="soundOn" type="checkbox" /></label>
           <button id="back" class="primary">Назад</button>
-          <small id="versionLabel"></small>
+          <small
+            >Руль появится под пальцем. Удерживая газ, веди палец вверх для плавной тяги. Переключай 4L и LOCK
+            на скорости до 4 км/ч.</small
+          ><small id="versionLabel"></small>
         </aside>
+        <div id="prep" hidden>
+          <h2>Подготовка</h2>
+          <div id="paints"></div>
+          <label
+            >Шины<select id="size">
+              <option value="33">33″</option>
+              <option value="35">35″</option>
+              <option value="37">37″</option>
+            </select></label
+          >
+          <label
+            >Лифт<select id="lift">
+              <option value="0">Штатный</option>
+              <option value=".05">+5 см</option>
+              <option value=".1">+10 см</option>
+            </select></label
+          >
+          <label
+            >Подвеска<select id="rate">
+              <option value=".8">Мягкая</option>
+              <option value="1">Средняя</option>
+              <option value="1.25">Жёсткая</option>
+            </select></label
+          >
+          <button id="depart" class="primary">В путь</button>
+          <div class="row">
+            <button id="rim">Диски</button><button id="factory">Сбросить</button
+            ><button id="cancelPrep">Назад</button>
+          </div>
+        </div>
       </div>
+      <div id="details">
+        <div id="stats"></div>
+        <div id="radio"></div>
+        <button id="testSetup">Подготовка машины</button>
+      </div>
+      <div id="rotateHint" hidden>Проведи по машине, чтобы повернуть</div>
     </section>
+    <output id="notice" hidden></output>
     <div id="touch" aria-label="Мобильное управление">
-      <div id="stick"><div id="stickPad"></div></div>
+      <div id="stick" hidden><div id="stickPad"></div></div>
       <div id="buttons">
         <button id="gas" type="button">ГАЗ</button><button id="brake" type="button">ТОРМОЗ<br />↶ R</button>
       </div>

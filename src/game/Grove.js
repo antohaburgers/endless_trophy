@@ -3,16 +3,14 @@ import { mulberry32 } from '../world/noise.js';
 
 const dummy = new T.Object3D(),
   color = new T.Color();
-export function terrainColor(plan, x, z, h) {
+export function terrainColor(plan, x, z, h, n) {
   const { type, routeAtZ, mud, riverZ, index } = plan;
-  const Z = z - index * 40;
+  const Z = z - index * 60;
   const wave = Math.sin(2.7 * x + Z) * Math.cos(Z * 2.5 - x * 0.74),
     moss = Math.cos(x * 1.55 - Z * 0.85) * Math.sin(x * 0.41 + Z * 0.79);
-  const split = type === 'fork',
-    d = split ? Math.min(...[-1, 1].map((b) => Math.abs(x - routeAtZ(z, b)))) : Math.abs(x - routeAtZ(z));
-  const w = split ? 2.05 - 0.64 * Math.min(1, Math.abs(routeAtZ(z, 1) - routeAtZ(z))) : 2.05;
-  const bank = riverZ !== null && Math.abs(z - riverZ) < 3.45;
-  const wet = mud && ((x - mud.x) / mud.rx) ** 2 + ((z - mud.z) / mud.rz) ** 2 < 1 + 0.09 * wave;
+  const { d, w } = n,
+    wet = plan.muddy(x, z, n),
+    bank = riverZ !== null && Math.abs(z - riverZ) < plan.span / 2 + 1;
   color.set(moss > 0.3 ? 0x94ae4e : 0x84a449);
   if (Math.abs(x) > 8) color.lerp(new T.Color(0x456c42), Math.min(1, (Math.abs(x) - 8) / 4));
   if (d < w + 0.2 * wave) {
@@ -20,8 +18,22 @@ export function terrainColor(plan, x, z, h) {
     color.lerp(new T.Color(0x985c36), 0.75 * Math.max(0, 1 - Math.abs(d - 0.8) / 0.48));
     if (d < 0.32 && moss > 0.3) color.set(0xc5ae66);
   }
-  if (type === 'rocky' && Math.abs(z) < 18 && d < 4.2) color.set(d > 1.93 ? 0x948874 : 0xc7ac89);
+  if (
+    (type === 'rocky' || type === 'stairs' || (type === 'fork' && n.b === 2)) &&
+    Math.abs(z) < 23 &&
+    d < 3.1
+  )
+    color.set(d > 1.93 ? 0x948874 : 0xc7ac89);
   if (wet) color.set(Math.abs(d - 0.8) < 0.32 ? 0x573c31 : 0x886044);
+  if (type === 'wash' && d < 2.5) {
+    const a = n.dx * (0.6 + 0.26 * Math.sin(plan.phase));
+    color.multiplyScalar(
+      1 -
+        0.48 * Math.exp(-Math.min((z - 6 - a) ** 2, (z + 10 + a) ** 2)) -
+        0.24 * Math.exp(-((d - 1.46) ** 2) / 0.14),
+    );
+  }
+  if (type === 'rocky' && d < 2.6) color.multiplyScalar(0.87 + wave * 0.21);
   if (bank) color.set(h < 0.32 ? 0x5daca1 : 0xc9b386);
   return color.multiplyScalar(0.95 + 0.12 * wave + 0.12 * moss);
 }
@@ -93,24 +105,24 @@ export function decorate(group, plan) {
   trees.forEach(({ x, z, radius, height }, i) => tree(x, H(x, z), z, height * 0.72, radius, i));
   for (const side of [-1, 1]) {
     for (let j = 0; j < 20; j++) {
-      const z = j * 2 - 19,
-        x = side * (14 + rand() * 2);
+      const z = j * 3 - 29,
+        x = side * (26 + rand() * 2);
       put('r', j % 3 ? 0x707765 : 0x99927e, x, 1.4, z, 3.1, 3.6 + rand() * 2, 3.6, 0.14);
       tree(x, 3.3, z, 5 + rand() * 5, 0.31, j);
-      put('b', 0x496b47, side * 22, 1, z, 8, 6, 7);
+      put('b', 0x496b47, side * 33, 1, z, 8, 6, 7);
     }
     for (let j = 0; j < 9; j++) {
-      const x = side * (10 + rand() * 2),
-        z = rand() * 38 - 19;
+      const x = side * (22 + rand() * 2),
+        z = rand() * 56 - 28;
       put('r', j % 2 ? 0x868477 : 0x666e64, x, H(x, z), z, 1.14, 1.24 + rand(), 1.58, 0.12);
     }
   }
-  for (let i = 0; i < 235; i++) {
-    const x = rand() * 22 - 11,
-      z = rand() * 39.8 - 19.9,
+  for (let i = 0; i < 480; i++) {
+    const x = rand() * 40 - 20,
+      z = rand() * 59.8 - 29.9,
       y = H(x, z);
-    const d = Math.min(...(type === 'fork' ? [-1, 1] : [0]).map((k) => Math.abs(x - path(z, k))));
-    if (riverZ !== null && Math.abs(z - riverZ) < 3) continue;
+    const d = plan.near(x, z).d;
+    if (riverZ !== null && Math.abs(z - riverZ) < plan.span / 2 + 1) continue;
     if (d < 2.2 || i % 6 === 0) {
       const a = (0.025 + rand() * 0.099) * (type === 'rocky' ? 1.7 : 1);
       put('r', i % 3 ? 0x9f815d : 0xf0cb92, x, y + 0.01, z, a, a * 0.42, a * 0.76);
@@ -141,34 +153,46 @@ export function decorate(group, plan) {
     for (let j = 0; j < 3; j++)
       put('t', 0x69402a, x + 0.29 * j, y + 0.08, z - 0.36, 0.039, 0.78, 0.037, 1.44);
   }
-  if (type !== 'river') {
-    const x = path(3) + (path(3) > 0 ? -4 : 4),
-      y = H(x, 3);
-    put('t', 0x714327, x, y + 0.19, 3, 0.27, 3, 0.27, Math.PI / 2, 0, 0);
-    put('t', 0xecc389, x, y + 0.19, 4.512, 0.22, 0.02, 0.22, Math.PI / 2, 0, 0);
-    put('t', 0x714327, x + 0.11, y + 0.4, 3, 0.083, 0.7, 0.086, 0, -0.56, 0);
-  } else {
-    const x = path(riverZ) + plan.bridgeShift;
-    for (let i = -10; i <= 10; i++)
-      put('f', i % 3 ? 0xb07a47 : 0xd69b5d, x, 0.755, riverZ + i * 0.248, 3.85, 0.064, 0.226, 0, 0, 0);
-    for (const side of [-1, 1])
-      for (let j = -1; j <= 1; j++)
-        put('t', 0x633e29, x + side * 1.91, 0.29, riverZ + 2.35 * j, 0.146, 1.72, 0.146);
-    for (let i = 0; i < 75; i++)
+  geo.log = new T.CylinderGeometry(1, 1, 1, 10);
+  for (const { x, y, z, r, length, angle } of plan.logs) {
+    put('log', 0x76472c, x, y, z, r, length, r, 0, Math.PI / 2, angle);
+    for (const d of [-1, 1])
+      put(
+        'log',
+        0xe2ac6c,
+        x + ((d * length) / 2) * Math.cos(angle),
+        y,
+        z - ((d * length) / 2) * Math.sin(angle),
+        r * 0.82,
+        0.014,
+        r * 0.82,
+        0,
+        Math.PI / 2,
+        angle,
+      );
+  }
+  if (type === 'rocky')
+    for (let j = 0; j < 240; j++) {
+      const z = rand() * 39 - 19.5,
+        x = path(z) + rand() * 4.5 - 2.25,
+        r = 0.055 + rand() * 0.102;
+      put('r', j % 2 ? 0x716859 : 0x958978, x, H(x, z) - 0.01, z, r, r * 0.52, r * 1.25, 0.31);
+    }
+  if (riverZ !== null)
+    for (let i = 0; i < 190; i++)
       put(
         'f',
         i % 3 ? 0x72dacc : 0xd1fff1,
-        rand() * 21 - 11,
-        0.356 + rand() * 0.014,
-        riverZ + rand() * 4.74 - 2.37,
-        0.13 + rand() * 0.68,
-        0.015,
-        0.052,
+        rand() * 42 - 21,
+        0.36,
+        riverZ + (rand() - 0.5) * plan.span,
+        0.14 + rand() * 0.74,
+        0.012,
+        0.05,
         0,
         0,
         0,
       );
-  }
   const meshes = [];
   for (const [k, list] of batches) {
     const m = new T.InstancedMesh(geo[k], mat, list.length);

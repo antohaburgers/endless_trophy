@@ -1,14 +1,14 @@
 {
   "name": "endless-trophy-physics-lab",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "simtest": "node tools/simtest.mjs",
-    "worldtest": "node tools/worldgen-test.mjs",
+    "worldtest": "node tools/routes04.mjs",
     "pwatest": "node tools/pwa-build-test.mjs"
   },
   "dependencies": {
@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
+    "music-metadata": "^11.16.1",
     "vite": "^8.3.2"
   }
 }

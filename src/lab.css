@@ -380,3 +380,222 @@ small {
   min-width: 48px;
   min-height: 45px;
 }
+#stick {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  width: 165px;
+  height: 78px;
+}
+#stickPad {
+  width: 58px;
+  height: 58px;
+}
+#stickPad:after {
+  content: '';
+}
+#buttons {
+  margin-left: auto;
+}
+aside input {
+  touch-action: none;
+}
+#range.active,
+#lock.active,
+#paints .selected {
+  background: #ffca62;
+  color: #132b26;
+  border-color: #fff9dc;
+}
+#notice,
+#rotateHint {
+  position: fixed;
+  top: 69px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 15px;
+  background: var(--glass);
+  border-radius: 14px;
+  pointer-events: none;
+}
+#rotateHint {
+  top: auto;
+  bottom: 6%;
+  left: 70%;
+  font-size: 12px;
+}
+#details,
+#prep {
+  border-radius: 21px;
+  padding: 16px;
+  background: #112f28ee;
+  box-shadow: 0 10px 50px #112f2833;
+}
+#details {
+  margin-left: auto;
+  margin-right: max(5vw, env(safe-area-inset-right));
+  max-height: 94dvh;
+  overflow: auto;
+  width: 300px;
+}
+#details,
+#details * {
+  touch-action: pan-y;
+}
+#details input {
+  touch-action: none;
+}
+#stats {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  font-size: 13px;
+}
+#stats b {
+  color: #ffd37b;
+  text-align: right;
+}
+.title #details,
+body:not(.lab) #testSetup,
+.preparing #details,
+.preparing .pause-card > :not(#prep),
+#pauseLayer:has(aside:not([hidden])) #details {
+  display: none;
+}
+.preparing #pauseLayer {
+  pointer-events: none;
+  padding-left: max(3vw, env(safe-area-inset-left));
+}
+.preparing .pause-card {
+  width: 316px;
+  pointer-events: auto;
+}
+#prep {
+  display: grid;
+  gap: 9px;
+}
+#prep label,
+#paints,
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+#prep select {
+  width: 138px;
+}
+#paints button {
+  border-radius: 50%;
+  min-height: 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 2px solid #ffffff4a;
+}
+#paints .selected {
+  outline: 2px solid #ffd16e;
+  outline-offset: 2px;
+}
+#prep button {
+  text-align: center;
+}
+#prep h2 {
+  font-size: 21px;
+}
+#prep label {
+  font-size: 14px;
+}
+#top {
+  pointer-events: none;
+}
+#top button,
+#top select {
+  pointer-events: auto;
+}
+#teleport {
+  max-width: 140px;
+}
+.lab #labToggle {
+  display: none;
+}
+@media (max-width: 740px) {
+  .tools {
+    gap: 4px;
+  }
+  .tools button {
+    padding: 0 9px;
+  }
+  #details {
+    width: 42vw;
+    margin-right: 2vw;
+  }
+  .pause-card {
+    width: 44vw;
+  }
+  #pauseLayer {
+    padding-left: 2vw;
+  }
+}
+@media (orientation: portrait) {
+  #pauseLayer {
+    flex-direction: column;
+    overflow: auto;
+    touch-action: pan-y;
+    justify-content: safe center;
+  }
+  #details,
+  .pause-card {
+    width: 92vw;
+    flex-shrink: 0;
+    margin: 0 auto;
+  }
+  .preparing #pauseLayer {
+    justify-content: end;
+  }
+  #rotateHint {
+    display: none;
+  }
+}
+#radio {
+  padding-top: 12px;
+  border-top: 1px solid #ffffff2a;
+  margin-top: 12px;
+  font-size: 13px;
+}
+#song {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #ffdb90;
+}
+#radio.empty > :not(strong) {
+  display: none;
+}
+#radio.empty strong {
+  color: #c5d5c8;
+  font-weight: 400;
+}
+#radio .row,
+#radio label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 7px;
+}
+#radio button {
+  padding: 0 11px;
+  min-width: 43px;
+}
+#mix.active {
+  background: #ffca62;
+  color: #142e24;
+}
+#testSetup {
+  margin-top: 10px;
+}
+#prep .row button {
+  padding: 0 7px;
+}

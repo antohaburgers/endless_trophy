@@ -1,3 +1,5 @@
+import { radio } from './game/Radio.js';
+let resumeMusic;
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d';
 import { Vehicle } from './vehicle/Vehicle.js';
@@ -22,7 +24,7 @@ const scene = new THREE.Scene();
 const worldRoot = new THREE.Group();
 scene.add(worldRoot);
 scene.background = new THREE.Color('#a9c5c6');
-scene.fog = new THREE.Fog('#a9c5c6', 30, 49);
+scene.fog = new THREE.Fog('#a9c5c6', 39, 64);
 const camera = new THREE.PerspectiveCamera(21, 1, 0.1, 250);
 const renderer = new THREE.WebGLRenderer({
   canvas: sceneEl,
@@ -267,36 +269,35 @@ function createControls() {
     pad = $('#stickPad');
   let steerPointer = null,
     steerX = 0;
-  const setStick = (e) => {
-    const r = stick.getBoundingClientRect(),
-      dx = e.clientX - (r.left + r.width / 2),
-      dy = e.clientY - (r.top + r.height / 2);
-    const max = (r.width - 68) / 2;
-    steerX = clamp(dx / max, -1, 1);
-    pad.style.transform = 'translateX(' + steerX * max + 'px)';
-  };
-  stick.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    if (steerPointer !== null) return;
-    try {
-      stick.setPointerCapture(e.pointerId);
-    } catch {}
+  let origin = 0;
+  const area = $('#c');
+  area.addEventListener('pointerdown', (e) => {
+    if (paused || document.body.classList.contains('noTouch') || steerPointer !== null) return;
     steerPointer = e.pointerId;
-    setStick(e);
+    origin = e.clientX;
+    stick.hidden = false;
+    stick.style.left = origin + 'px';
+    stick.style.top = e.clientY + 'px';
+    area.setPointerCapture(e.pointerId);
+    e.preventDefault();
   });
-  stick.addEventListener('pointermove', (e) => {
-    if (e.pointerId === steerPointer) setStick(e);
+  area.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== steerPointer) return;
+    const dx = e.clientX - origin;
+    steerX = Math.sign(dx) * clamp(((Math.abs(dx) - 4) * Number($('#sensitivity').value)) / 63, 0, 1);
+    pad.style.transform = 'translateX(' + steerX * 52 + 'px)';
   });
-  const stopSteer = (e) => {
-    if (e.pointerId === steerPointer) {
-      steerPointer = null;
-      steerX = 0;
-      pad.style.transform = '';
-    }
-  };
-  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
-    window.addEventListener(event, stopSteer);
-  stick.addEventListener('pointercancel', stopSteer);
+  for (const evt of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    area.addEventListener(evt, (e) => {
+      if (e.pointerId === steerPointer) {
+        steerPointer = null;
+        steerX = 0;
+        pad.style.transform = '';
+        stick.hidden = true;
+      }
+    });
+  let gasOrigin = 0,
+    gasLevel = 1;
   for (const id of ['gas', 'brake']) {
     const el = $(`#${id}`);
     el.addEventListener('pointerdown', (e) => {
@@ -305,13 +306,24 @@ function createControls() {
       try {
         el.setPointerCapture(e.pointerId);
       } catch {}
+      if (id === 'gas') {
+        gasOrigin = e.clientY;
+        gasLevel = 1;
+      }
       pointers.set(e.pointerId, id);
       el.classList.add('pressed');
     });
+    if (id === 'gas')
+      el.onpointermove = (e) => {
+        if (pointers.get(e.pointerId) !== 'gas') return;
+        gasLevel = clamp(1 - (gasOrigin - e.clientY) / 105, 0.1, 1);
+        el.textContent = Math.round(gasLevel * 100) + '%';
+      };
     const up = (e) => {
       const key = pointers.get(e.pointerId);
       if (key === id) {
         pointers.delete(e.pointerId);
+        if (id === 'gas') el.textContent = 'ГАЗ';
         if (!pointersHas(id)) el.classList.remove('pressed');
       }
     };
@@ -320,6 +332,8 @@ function createControls() {
     el.addEventListener('lostpointercapture', up);
   }
   const release = () => {
+    stick.hidden = true;
+    $('#gas').textContent = 'ГАЗ';
     keys.clear();
     pointers.clear();
     steerPointer = null;
@@ -345,7 +359,12 @@ function createControls() {
   ]);
   window.addEventListener('keydown', (e) => {
     if (paused) {
-      if (e.code === 'Escape' && !document.body.classList.contains('title')) setPaused(false);
+      if (preview) {
+        if (e.code === 'Escape') closePrep();
+        return;
+      }
+      if ((e.code === 'Escape' || e.code === 'KeyP') && !document.body.classList.contains('title'))
+        setPaused(false);
       return;
     }
     if (handled.has(e.code)) {
@@ -371,8 +390,9 @@ function createControls() {
       const kSteer =
         (keys.has('KeyA') || keys.has('ArrowLeft') ? -1 : 0) +
         (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
-      input.throttle = gas ? 1 : 0;
+      input.throttle = gas ? (pointersHas('gas') ? gasLevel : 1) : 0;
       input.brake = brake ? 1 : 0;
+      input.analogSteer = steerPointer !== null;
       input.steer = steerPointer !== null ? steerX : kSteer;
       input.handbrake = keys.has('Space') ? 1 : 0;
     },
@@ -528,6 +548,221 @@ function disposeCurrentWorld() {
     world = null;
   }
 }
+import { configure, selectDrive, stock, together } from './game/Setup.js';
+let boom = 0;
+let config = { ...stock },
+  preview = null,
+  draft,
+  previewAngle = 0,
+  detail = false,
+  testIndex = null,
+  labSpawn,
+  toastTimer;
+const sections = {
+  1: 'Промоины',
+  2: 'Брёвна',
+  3: 'Глубокая грязь',
+  5: 'Каменный сад',
+  6: 'Большой брод',
+  7: 'Серпантин',
+  8: 'Карниз',
+  9: 'Спуск',
+  11: 'Развилка',
+  12: 'Крутой подъём',
+  13: 'Холмы',
+  16: 'Трамплин',
+  21: 'Диагональ',
+};
+function message(text) {
+  const n = $('#notice');
+  n.hidden = false;
+  n.textContent = text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (n.hidden = true), 2300);
+}
+function driveHUD() {
+  const d = vehicle.drivetrain;
+  for (const [id, active] of [
+    ['range', d.range === 'low'],
+    ['lock', d.frontLock && d.rearLock],
+  ]) {
+    const el = $('#' + id);
+    el.classList.toggle('active', active);
+    el.setAttribute('aria-pressed', String(active));
+  }
+  $('#range').textContent = d.range === 'low' ? '4L' : '4H';
+}
+function switchMode(range) {
+  const d = vehicle.drivetrain;
+  if (
+    !selectDrive(
+      vehicle,
+      range ? d.range !== 'low' : d.range === 'low',
+      together(range ? d.frontLock : !d.frontLock),
+    )
+  )
+    message('Сбавь скорость до 4 км/ч и отпусти газ');
+  driveHUD();
+}
+function clearPreview() {
+  if (!preview) return;
+  scene.remove(preview);
+  preview.traverse((o) => {
+    o.geometry?.dispose();
+    o.material?.dispose();
+  });
+  preview = null;
+  carRoot.visible = true;
+}
+function previewCar() {
+  clearPreview();
+  const p = configure(draft),
+    m = cruiser(p);
+  preview = m.root;
+  for (let i = 0; i < 4; i++) {
+    m.wheels[i].g.position.set(
+      ((i % 2 ? 1 : -1) * p.track) / 2,
+      0.418 - p.lift + (1 / draft.rate - 1) * 0.095,
+      p.axles[i >> 1].z,
+    );
+    if (i % 2 === 0) m.beams[i >> 1].position.set(0, m.wheels[i].g.position.y, p.axles[i >> 1].z);
+  }
+  preview.position.copy(vehicle.pos);
+  preview.position.y += p.lift + p.tire.radius - 0.42 - (1 / draft.rate - 1) * 0.095;
+  scene.add(preview);
+  carRoot.visible = false;
+  for (const b of $('#paints').children) b.classList.toggle('selected', Number(b.value) === draft.paint);
+  for (const key of ['size', 'rate', 'lift']) {
+    const el = $('#' + key);
+    el.selectedIndex = Array.from(el.options).findIndex((o) => Number(o.value) === draft[key]);
+  }
+}
+function openPrep() {
+  draft = { ...config };
+  previewAngle = 0;
+  detail = false;
+  $('#rim').textContent = 'Диски';
+  document.body.classList.add('preparing');
+  $('#prep').hidden = $('#rotateHint').hidden = false;
+  $('#depart').textContent = gameMode === 'lab' ? 'На полигон' : 'В путь';
+  previewCar();
+}
+function closePrep() {
+  clearPreview();
+  document.body.classList.remove('preparing');
+  $('#prep').hidden = $('#rotateHint').hidden = true;
+}
+function bindExtras() {
+  for (const [id, label] of Object.entries(sections)) $('#teleport').add(new Option(label, 'section' + id));
+  $('#range').onclick = () => switchMode(true);
+  $('#lock').onclick = () => switchMode(false);
+  for (const [paint, label] of [
+    [stock.paint, 'Лес'],
+    [0xcea872, 'Песок'],
+    [0xf6f2e9, 'Снег'],
+    [0x163665, 'Индиго'],
+    [0x852638, 'Бордо'],
+    [0x879192, 'Графит'],
+  ]) {
+    const el = document.createElement('button');
+    el.value = paint;
+    el.title = label;
+    el.ariaLabel = label;
+    el.style.background = '#' + paint.toString(16).padStart(6, '0');
+    el.onclick = () => {
+      draft.paint = paint;
+      previewCar();
+    };
+    $('#paints').append(el);
+  }
+  for (const key of ['size', 'rate', 'lift'])
+    $('#' + key).onchange = (e) => {
+      draft[key] = Number(e.target.value);
+      previewCar();
+    };
+  $('#testSetup').onclick = $('#newJourney').onclick = openPrep;
+  $('#factory').onclick = () => {
+    draft = { ...stock };
+    previewCar();
+  };
+  $('#cancelPrep').onclick = closePrep;
+  $('#depart').onclick = () => {
+    config = { ...draft };
+    closePrep();
+    if (gameMode === 'lab') {
+      startWorld('lab');
+      setPaused(false);
+    } else {
+      localStorage.setItem('et-kit', JSON.stringify(config));
+      startNewJourney();
+    }
+  };
+  let finger = null,
+    origin;
+  sceneEl.addEventListener('pointerdown', (e) => {
+    if (preview && finger === null) {
+      finger = e.pointerId;
+      origin = e.clientX;
+      sceneEl.setPointerCapture(finger);
+    }
+  });
+  sceneEl.addEventListener('pointermove', (e) => {
+    if (preview && finger === e.pointerId) {
+      previewAngle += (e.clientX - origin) * 0.013;
+      origin = e.clientX;
+    }
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    sceneEl.addEventListener(ev, () => (finger = null));
+  $('#rim').onclick = () => {
+    detail = !detail;
+    previewAngle = 0;
+    $('#rim').textContent = detail ? 'Кузов' : 'Диски';
+  };
+}
+function addStats(dt, chunk) {
+  const a = journey.stats,
+    v = vehicle;
+  a.time += dt;
+  if (v.up.y < -0.24 && !a.inverted) {
+    a.rolls++;
+    a.inverted = true;
+  }
+  if (v.up.y > 0.74) a.inverted = false;
+  if (v.wheels.some((w) => w.contact)) {
+    if (a.alt == null || v.pos.y < a.alt) a.alt = v.pos.y;
+    if (v.pos.y - a.alt > 0.16) {
+      a.climb += v.pos.y - a.alt;
+      a.alt = v.pos.y;
+    }
+  }
+  const z = v.pos.z - chunk.centerZ,
+    i = chunk.index;
+  if (chunk.plan.difficulty >= 2 && !a.done.includes(i)) {
+    if (z > 14) a.started = i;
+    if (chunk.plan.type === 'river' && v.wheels.some((w) => w.contact && w.surf.name === 'Water'))
+      a.waded = i;
+    if (z < -22 && a.started === i && v.up.y > 0.7 && (chunk.plan.type !== 'river' || a.waded === i)) {
+      a.done.push(i);
+      if (a.waded === i) a.rivers++;
+    }
+  }
+}
+function statsPanel() {
+  const a = journey.stats;
+  $('#stats').innerHTML = Object.entries({
+    'В пути': Math.floor(a.time / 60) + ' мин ' + Math.floor(a.time % 60) + ' с',
+    Пробег: Math.round(a.metres) + ' м',
+    Максимум: Math.floor(journey.progress) + ' м',
+    Реки: a.rivers,
+    'Сложные секции': a.done.length,
+    'Набор высоты': Math.floor(a.climb) + ' м',
+    Перевороты: a.rolls,
+  })
+    .map(([k, v]) => '<span>' + k + '</span><b>' + v + '</b>')
+    .join('');
+}
+
 function startWorld(mode, saved = null) {
   document.body.classList.toggle('lab', mode === 'lab');
   $('#cam').textContent = 'Камера';
@@ -535,11 +770,34 @@ function startWorld(mode, saved = null) {
   gameMode = mode;
   paused = false;
   cameraMode = 'iso';
+  if (mode === 'journey') testIndex = null;
+  if (saved) config = { ...stock, ...saved.config };
+  const legacy = saved && saved.generator !== 4;
+  if (legacy) {
+    try {
+      if (!localStorage.getItem('et-backup-v03'))
+        localStorage.setItem('et-backup-v03', JSON.stringify(saved));
+    } catch {}
+  }
+  if (legacy)
+    saved = {
+      ...saved,
+      distance: Math.round(Math.max(0, saved.distance || 0) / 60) * 60 - 26,
+      lastSafe: null,
+      rotation: null,
+      yaw: 0,
+    };
   const resuming = mode === 'journey' && saved;
-  const seed = resuming ? saved.seed : (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-  const distance = resuming ? saved.distance || 0 : 0;
+  const seed =
+    testIndex !== null
+      ? 42
+      : resuming
+        ? saved.seed
+        : (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+  const distance = testIndex !== null ? testIndex * 60 - 25 : resuming ? saved.distance || 0 : 0;
   const storedOrigin = resuming ? saved.originIndex || 0 : 0;
-  const originIndex = resuming ? Math.floor((distance + 20) / WORLD_CONFIG.chunkLength) : 0;
+  const originIndex =
+    testIndex !== null ? testIndex : resuming ? Math.floor((distance + 30) / WORLD_CONFIG.chunkLength) : 0;
   const localShift = (originIndex - storedOrigin) * WORLD_CONFIG.chunkLength;
   const restoredSafe =
     resuming && saved.lastSafe
@@ -553,27 +811,39 @@ function startWorld(mode, saved = null) {
     distance,
     progress: Math.max(0, resuming ? saved.progress || distance : distance),
     originIndex,
+    stats: {
+      time: 0,
+      metres: saved?.progress || 0,
+      rivers: 0,
+      climb: 0,
+      rolls: 0,
+      done: [],
+      ...saved?.stats,
+    },
     lastSafe: restoredSafe,
   };
   world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   world.timestep = H;
   let spawn = { x: 0, y: 1.35, z: 5 },
     yaw = 0;
-  if (mode === 'journey') {
+  if (mode === 'journey' || testIndex !== null) {
     chunkManager = new ChunkManager({ RAPIER, world, root: worldRoot, seed, originIndex });
     chunkManager.update(distance);
-    const globalChunk = Math.floor((distance + 20) / WORLD_CONFIG.chunkLength),
+    const globalChunk = Math.floor((distance + 30) / WORLD_CONFIG.chunkLength),
       plan = chunkManager.chunks.get(globalChunk).plan;
     const localZ = chunkManager.originIndex * WORLD_CONFIG.chunkLength - distance;
     const routeZ = localZ - chunkManager.localCenter(globalChunk);
     const x = plan.routeAtZ(routeZ),
       y = plan.heightAt(x, routeZ) + 0.06;
-    spawn = resuming ? { ...saved.position, z: saved.position.z + localShift } : { x, y, z: localZ };
+    spawn =
+      resuming && !legacy ? { ...saved.position, z: saved.position.z + localShift } : { x, y, z: localZ };
     yaw = resuming ? saved.yaw || 0 : 0;
   } else buildTestGround();
-  physics = makeCarParams('defender');
+  physics = configure(config);
+  if (!resuming || legacy) spawn.y += physics.lift + physics.tire.radius - 0.42 + 0.07;
+  labSpawn = { ...spawn };
   const surfaceAt = (col, p) =>
-    mode === 'journey'
+    chunkManager
       ? chunkManager?.surfaceAt(col, p) || SURFACES.dirt
       : surfaces.get(col?.handle) || SURFACES.dirt;
   vehicle = new Vehicle(RAPIER, world, physics, { position: spawn, yaw, surfaceAt, substeps: 4 });
@@ -588,6 +858,8 @@ function startWorld(mode, saved = null) {
   vehicle.arcadeAuto = true;
   vehicle.drivetrain.setSelector('D');
   vehicle.drivetrain.startEngine();
+  selectDrive(vehicle, !!saved?.low, together(!!saved?.locked));
+  driveHUD();
   if (mode === 'journey' && !journey.lastSafe)
     journey.lastSafe = { position: { x: spawn.x, y: spawn.y, z: spawn.z }, yaw };
   prev.copy(vehicle.pos);
@@ -617,7 +889,7 @@ function saveProgress(force = false) {
   const distance = currentDistance();
   journey.distance = distance;
   journey.progress = Math.max(journey.progress, distance);
-  const upright = Math.abs(vehicle.pos.x) < 10.2 && vehicle.up.y > 0.94 && vehicle.pos.y > -2;
+  const upright = Math.abs(vehicle.pos.x) < 21.5 && vehicle.up.y > 0.94 && vehicle.pos.y > -2;
   if (upright && vehicle.wheels.every((w) => w.contact))
     journey.lastSafe = {
       position: { x: vehicle.pos.x, y: vehicle.pos.y, z: vehicle.pos.z },
@@ -626,6 +898,11 @@ function saveProgress(force = false) {
   if (!force && Math.abs(distance - (journey.lastSavedDistance ?? -1e9)) < 1.5) return;
   journey.lastSavedDistance = distance;
   saveManager.save({
+    generator: 4,
+    config,
+    stats: journey.stats,
+    low: vehicle.drivetrain.range === 'low',
+    locked: vehicle.drivetrain.frontLock,
     seed: journey.seed,
     originIndex: journey.originIndex,
     distance: journey.distance,
@@ -643,7 +920,8 @@ function resetCar() {
       { ...journey.lastSafe.position, y: journey.lastSafe.position.y + 0.14 },
       journey.lastSafe.yaw,
     );
-  } else vehicle.reset({ x: 0, y: 1.35, z: 5 }, 0);
+  } else vehicle.reset(labSpawn, 0);
+  journey.stats.alt = null;
   prev.copy(vehicle.pos);
   prevQ.copy(vehicle.quat);
   controls?.reset();
@@ -658,19 +936,26 @@ function setPaused(value) {
   $('#resume').hidden = title && !hasSave;
   $('#resume').textContent = title ? 'Продолжить путешествие' : 'Продолжить';
   $('#newJourney').classList.toggle('primary', !hasSave);
-  if (value) audio.mute();
+  if (value) {
+    $('#notice').hidden = true;
+    statsPanel();
+    audio.mute();
+  }
   paused = value;
   controls?.reset();
   $('#pauseLayer').hidden = !value;
   if (value) saveProgress(true);
-  else ensureAudio();
+  else {
+    ensureAudio();
+    resumeMusic?.();
+  }
 }
 let title = true,
   hasSave = false;
 function togglePause() {
   setPaused(!paused);
 }
-function updateJourney() {
+function updateJourney(dt) {
   if (!chunkManager) return;
   const distance = currentDistance();
   journey.distance = distance;
@@ -685,16 +970,18 @@ function updateJourney() {
     cameraFocus.z += shift;
     prev.z += shift;
   }
+  if (shift && labSpawn) labSpawn.z += shift;
   if (shift && journey.lastSafe) journey.lastSafe.position.z += shift;
-  const index = Math.floor((distance + 20) / WORLD_CONFIG.chunkLength),
+  const index = Math.floor((distance + 30) / WORLD_CONFIG.chunkLength),
     chunk = chunkManager.chunks.get(index);
+  if (!paused && gameMode === 'journey') addStats(dt, chunk);
   $('#zoneName').textContent = chunk?.plan.label || 'ЛЕСНАЯ ДОРОГА';
   $('#distance').textContent =
     journey.progress < 1000
       ? Math.floor(journey.progress) + ' м'
       : (journey.progress / 1000).toFixed(2) + ' км';
   if (
-    Math.abs(vehicle.pos.x) < 10.2 &&
+    Math.abs(vehicle.pos.x) < 21.5 &&
     vehicle.up.y > 0.94 &&
     vehicle.pos.y > -2 &&
     vehicle.wheels.every((w) => w.contact)
@@ -706,7 +993,7 @@ function updateJourney() {
 }
 function startNewJourney() {
   title = false;
-  saveManager.clear();
+
   startWorld('journey');
   setPaused(false);
 }
@@ -762,6 +1049,11 @@ function registerPWA() {
   });
 }
 function bindUI() {
+  for (const key of ['zoom', 'sensitivity']) {
+    const el = $('#' + key);
+    el.value = localStorage.getItem('et-' + key) || el.value;
+    el.oninput = () => localStorage.setItem('et-' + key, el.value);
+  }
   $('#cam').addEventListener('click', toggleCamera);
   $('#reset').addEventListener('click', resetCar);
   $('#audioUnlock').addEventListener('click', () => {
@@ -770,7 +1062,18 @@ function bindUI() {
   });
   $('#teleport').addEventListener('change', () => {
     if (gameMode !== 'lab') return;
+    if ($('#teleport').value.startsWith('section')) {
+      testIndex = Number($('#teleport').value.slice(7));
+      startWorld('lab');
+      $('#teleport').selectedIndex = 0;
+      return;
+    }
     const p = JSON.parse($('#teleport').value);
+    if (testIndex !== null) {
+      testIndex = null;
+      startWorld('lab');
+    }
+    labSpawn = p;
     vehicle.reset(p, 0);
     $('#teleport').selectedIndex = 0;
   });
@@ -795,7 +1098,8 @@ function bindUI() {
     };
     box.onchange();
   }
-  $('#newJourney').addEventListener('click', startNewJourney);
+  resumeMusic = radio();
+  bindExtras();
   $('#recover').addEventListener('click', () => {
     resetCar();
     setPaused(false);
@@ -839,7 +1143,10 @@ function bindUI() {
   quality.addEventListener('change', () => setQuality(quality.value));
 }
 async function main() {
-  $('#versionLabel').textContent = 'v0.3 · ' + APP_VERSION.slice(0, 9);
+  $('#versionLabel').textContent = 'v0.4 · ' + APP_VERSION.slice(0, 9);
+  try {
+    config = { ...stock, ...JSON.parse(localStorage.getItem('et-kit') || '{}') };
+  } catch {}
   const saved = saveManager.load();
   hasSave = !!saved;
   startWorld('journey', saved);
@@ -904,6 +1211,9 @@ function frame(now) {
     while (acc >= H && steps < MAX_STEPS) {
       prev.copy(vehicle.pos);
       prevQ.copy(vehicle.quat);
+      if (gameMode === 'journey') {
+        journey.stats.metres += Math.abs(vehicle.speed) * H;
+      }
       vehicle.step(H, controls.input);
       world.step();
       vehicle.readBody();
@@ -919,27 +1229,53 @@ function frame(now) {
     audio.update();
     spray(vehicle, dt, 0);
   }
-  if (gameMode === 'journey') {
-    updateJourney();
-    if (!paused && (Math.abs(vehicle.pos.x) > 12.35 || vehicle.pos.y < -3)) resetCar();
+  if (chunkManager) {
+    updateJourney(elapsed);
+    if (!paused && (Math.abs(vehicle.pos.x) > 24.65 || vehicle.pos.y < -3)) resetCar();
   }
   const kmh = Math.abs(vehicle.speed) * 3.6;
   $('#readout').textContent = `${kmh.toFixed(0)} км/ч`;
   cameraTarget.set(
-    vehicle.pos.x + vehicle.fwd.x * 1.85,
+    vehicle.pos.x + vehicle.fwd.x * 3.4,
     vehicle.pos.y + 0.65,
-    vehicle.pos.z + vehicle.fwd.z * 1.85,
+    vehicle.pos.z + vehicle.fwd.z * 3.4,
   );
   cameraFocus.lerp(cameraTarget, 1 - Math.exp(-dt * 5));
   const offset = title ? new THREE.Vector3(10, 5, -10) : cameraMode === 'iso' ? isoOffset : sideOffset;
   const target = cameraTarget.copy(cameraFocus);
   if (title) target.copy(vehicle.pos).add(new THREE.Vector3(1.44, 0.99, 1.44));
   if (!title) {
-    if (viewOffset.z < 0) viewOffset.copy(isoOffset);
-    viewOffset.lerp(offset, 1 - Math.exp(-dt * 7));
+    if (viewOffset.z < 0) viewOffset.copy(offset).multiplyScalar(Number($('#zoom').value));
+    viewOffset.lerp(offset.clone().multiplyScalar(Number($('#zoom').value)), 1 - Math.exp(-dt * 7));
   } else viewOffset.copy(offset);
   camera.position.copy(target).add(viewOffset);
-  camera.lookAt(target);
+  if (preview) {
+    preview.rotation.y = previewAngle;
+    const center = preview.position.clone().add(new THREE.Vector3(1.62, 1, 1.45));
+    if (detail) center.copy(preview.position).add(new THREE.Vector3(1, 0.45, -0.94));
+    if (camera.aspect < 1) center.copy(preview.position).add(new THREE.Vector3(0, -0.6, 0));
+    camera.position
+      .copy(center)
+      .add(detail ? new THREE.Vector3(3.95, 0.45, -1.54) : new THREE.Vector3(10, 4.5, -10));
+    camera.lookAt(center);
+  } else {
+    if (chunkManager && !title) {
+      // Raise the eye when the line of sight crosses a hillside.
+      let bump = 0;
+      for (let j = 2; j <= 16; j++) {
+        const t = j / 16,
+          x = target.x + viewOffset.x * t,
+          z = target.z + viewOffset.z * t;
+        const chunk = chunkManager.chunks.get(journey.originIndex + Math.floor((30 - z) / 60));
+        if (!chunk || Math.abs(x) > 25) continue;
+        const floor = chunk.plan.heightAt(x, z - chunk.centerZ);
+        bump = Math.max(bump, (floor + 0.68 - target.y) / t - viewOffset.y);
+      }
+      boom += (Math.min(19, bump) - boom) * (1 - Math.exp(-dt * 10));
+      camera.position.y += boom;
+    }
+    camera.lookAt(target);
+  }
   sun.position.copy(vehicle.pos).add(new THREE.Vector3(-12, 19, 7));
   sun.target.position.copy(vehicle.pos);
   if (chunkManager) {
@@ -1000,7 +1336,7 @@ function frame(now) {
   if (chunkManager)
     for (const { group, centerZ, plan } of chunkManager.chunks.values()) {
       const dz = centerZ - vehicle.pos.z;
-      group.visible = Math.abs(dz) < 45;
+      group.visible = Math.abs(dz) < 78;
       if (!group.visible) continue;
       const mat = group.userData.mat;
       if (!mat.userData.hooked) {
@@ -1053,7 +1389,7 @@ function setupSettings() {
   try {
     saved = JSON.parse(localStorage.getItem('et-physics-config') || '{}');
   } catch {}
-  const cfg = { ...defaults, ...saved };
+  const cfg = { ...defaults, ...saved, spring: defaults.spring };
   const fields = {
     mass: ['mass', 1500, 3500, 50],
     spring: ['spring', 20000, 100000, 1000],
