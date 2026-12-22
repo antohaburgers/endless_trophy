@@ -298,7 +298,7 @@ export class Drivetrain {
       idleThr = clamp(0.1 + 0.0011 * err + 0.0009 * this.idleInt, 0, 0.55);
     }
     const target = this.running ? Math.max(throttle, idleThr) : 0;
-    const tau = target > this.thr ? 0.065 : 0.11;
+    const tau = target > this.thr ? (this.P.engine.response ?? 0.065) : 0.11;
     this.thr += (target - this.thr) * Math.min(1, h / tau);
   }
 
@@ -499,9 +499,10 @@ export class Drivetrain {
       const rr = R.r[i].clear(); rr.j[2 + i] = 1; A.push(rr.bound(rrT[i] * h));
     }
     const thr = this.thr;
-    let Tf = 12 + 0.0085 * Math.abs(rpm) + 1.2e-6 * rpm * rpm + (1 - thr) * (6 + 0.0105 * Math.abs(rpm));
+    let Tf = 12 + 0.0085 * Math.abs(rpm) + 1.2e-6 * rpm * rpm + (1 - thr) * (E.braking ?? 1) * (6 + 0.0105 * Math.abs(rpm));
     if (!this.running) Tf += 16;
     Tf *= P.engine.frictionScale ?? 1;
+    this.shaft = this.Tcomb - Tf;
     { const r = R.efric.clear(); r.j[0] = 1; A.push(r.bound(Tf * h)); }
     { const r = R.ifric.clear(); r.j[1] = 1; A.push(r.bound((1.5 + 0.004 * Math.abs(w[1])) * h)); }
 

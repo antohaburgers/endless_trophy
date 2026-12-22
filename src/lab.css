@@ -745,3 +745,13 @@ body:not(.lab) #testSetup,
     width: 42px;
   }
 }
+#bench{display:grid;gap:7px;min-width:0;grid-template-columns:100%}
+#bench canvas{width:100%;touch-action:none;border-radius:10px}
+#bench input,#bench select{border:1px solid #679281;background:#163c34;color:#fff;padding:6px;border-radius:7px;min-width:0;font:14px system-ui}
+#bench input[type=number]{width:78px}
+#bench small{color:#c4dfd4;line-height:1.45}
+.bank{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#bench button{width:auto;flex:1;padding:6px;min-height:34px;font-size:13px;overflow-wrap:anywhere}
+.preparing .pause-card{width:min(380px,45vw);overflow:auto;max-height:95dvh}
+#prep{grid-template-columns:100%}
+@media(orientation:portrait){.preparing .pause-card{width:94vw}}

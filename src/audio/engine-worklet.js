@@ -43,7 +43,7 @@ const STARTER_DEFAULTS = {
 class EngineProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return [
-      { name: 'rpm', defaultValue: 0, minValue: -2000, maxValue: 9000, automationRate: 'k-rate' },
+      { name: 'rpm', defaultValue: 0, minValue: -2000, maxValue: 12000, automationRate: 'k-rate' },
       { name: 'load', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'throttle', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
       { name: 'starter', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
@@ -76,7 +76,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.wander = 0; this.wanderT = 0;
     this.tick = 0;
     this.st = { ...STARTER_DEFAULTS };
-    if (this.port) this.port.onmessage = e => { if(e.data.cyl){this.cyl=e.data.cyl;this.tone=e.data.tone} if (e.data && e.data.starter) Object.assign(this.st, e.data.starter); };
+    if (this.port) this.port.onmessage = e => { if(e.data.cyl){this.cyl=e.data.cyl;this.tone=e.data.tone;this.rotary=e.data.rotary;this.diesel=e.data.diesel} if (e.data && e.data.starter) Object.assign(this.st, e.data.starter); };
   }
   rand() { this.seed = (this.seed * 1103515245 + 12345) & 0x7fffffff; return this.seed / 0x7fffffff; }
 
@@ -111,7 +111,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       const cyc = Math.sin(2 * Math.PI * 8 * this.phase);
       const rpm = Math.max(0, (this.rpm + (running > 0.99 ? this.wander : 0)) * (1 + this.st.unevenness * uneven * cyc));
       const prev = this.phase;
-      this.phase += rpm / 120 / sr;
+      this.phase += rpm / (this.rotary?60:120) / sr;
       if (this.phase >= 1) this.phase -= 1;
       for (let c = 0; c < this.cyl; c++) {
         let o = c / this.cyl + this.jit[c];
@@ -157,6 +157,8 @@ class EngineProcessor extends AudioWorkletProcessor {
       let s = this.lp.run(y) * 0.8 + this.lp2.run(y) * 0.3;
       const nz = this.rand() * 2 - 1;
       s += this.intake.run(nz) * 0.05 * this.thr * Math.min(1, rpm / 2500) * (0.5 + this.env[0] + this.env[1]);
+      if(this.rotary){const p=this.phase*this.cyl*6.283185;s=.62*s+rr*(.035+.08*this.load)*(Math.sin(p)+.48*Math.sin(3*p)+.24*Math.sin(5*p))}
+      if(this.diesel)s+=.06*nz*this.tick*(.4+this.load)
       if(this.cyl===3)s+=.034*this.thr*rr*this.intake.run(nz)
       if(this.tone<1)s+=.13*y*this.load
       this.tick *= 0.9965;

@@ -1,3 +1,4 @@
+import {install} from './Motors.js';
 import { fleet, kit, configureBeamRig } from './Fleet.js';
 import { makeCarParams } from '../vehicle/carParams.js';
 import { wheelMass, applySetup, sanitize, useCar } from '../vehicle/tuning.js';
@@ -12,6 +13,7 @@ export function configure(opts = {}) {
   P.lift = cfg.lift;
   if (cfg.id !== 'lc') {
     configureBeamRig(P, cfg);
+  if(cfg.parts?.engine)install(P,cfg.parts.engine)
     return P;
   }
   if (cfg.size !== 33 || cfg.lift || cfg.rate !== 1) {
@@ -30,6 +32,7 @@ export function configure(opts = {}) {
   }
   for (const a of P.axles) a.k = 50000 * cfg.rate;
   P.tire.mass = wheelMass(P.tire.size, P.tire.widthIn);
+  if(cfg.parts?.engine)install(P,cfg.parts.engine)
   return P;
 }
 export function selectDrive(v, low, locks) {

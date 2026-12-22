@@ -1,3 +1,4 @@
+import {motorMenu,el} from './game/Editor.js';import {dyno} from './game/Motors.js';let lab=false;
 import { Classic } from './game/Classic.js';
 import { skyDome } from './game/Backdrop.js';
 import { deform } from './game/Soil.js';
@@ -550,8 +551,8 @@ function makeAudio() {
         0.1,
       );
       const d = vehicle.drivetrain;
-      if (node.profile !== physics.id) {
-        node.profile = physics.id;
+      if (node.profile !== physics) {
+        node.profile = physics;
         node.port.postMessage(physics.profile.sound);
       }
       params.get('rpm').setTargetAtTime(d.rpm || 0, ctx.currentTime, 0.04);
@@ -724,6 +725,7 @@ function clearPreview() {
 }
 function previewCar() {
   clearPreview();
+  const bench=$('#bench');bench.replaceChildren();el(bench,'button',lab?'Назад':'Engine Lab',()=>{lab=!lab;previewCar()});motorMenu(bench,draft,previewCar,lab)
   const p = configure(draft),
     m = rig(p);
   preview = m.root;
@@ -731,7 +733,7 @@ function previewCar() {
     ride = staticRide(p);
   $('#car').value = p.id;
   $('#role').textContent = f.role;
-  $('#spec').textContent = stats(p).join(' · ');
+  $('#spec').textContent = stats(p).join(' · ').replace(/[0-9]* л.с./,dyno(p.engine).hp+' л.с.');
   $('#story').textContent = f.spring + '. ' + f.description;
   $('#size').replaceChildren(...f.sizes.map((n) => new Option(n + '″', n)));
   for (let i = 0; i < 4; i++) {
