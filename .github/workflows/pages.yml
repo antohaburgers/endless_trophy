@@ -1,4 +1,4 @@
-name: Build and deploy Endless Trophy Physics Lab
+name: Build and deploy Endless Trophy First Journey
 on:
   push:
     branches: [main]
@@ -24,6 +24,8 @@ jobs:
           tar -xzf /tmp/endless-trophy.tar.gz -C .
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_APP_VERSION: ${{ github.sha }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
