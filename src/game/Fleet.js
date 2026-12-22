@@ -138,8 +138,10 @@ export const fleet = {
 };
 export function kit(id = 'lc', raw = {}) {
   raw ??= {};
+  const parts = raw.parts?.v === 1 ? {parts: structuredClone(raw.parts)} : {};
   const f = Object.hasOwn(fleet, id) ? fleet[id] : fleet.lc;
   return {
+    ...parts,
     id: Object.hasOwn(fleet, id) ? id : 'lc',
     paint: Number.isInteger(raw.paint) ? raw.paint : f.paint,
     size: f.sizes.includes(raw.size) ? raw.size : f.size,
