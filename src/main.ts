@@ -53,10 +53,11 @@ sun.shadow.bias = -0.0004;
 sun.shadow.radius = 2;
 scene.add(sun, sun.target);
 
-const stat: { frameMs: number; renderMs: number; physicsMs: number; fps: number; checks: number } = {
+const stat: { frameMs: number; renderMs: number; physicsMs: number; soilMs: number; fps: number; checks: number } = {
   frameMs: 0,
   renderMs: 0,
   physicsMs: 0,
+  soilMs: 0,
   fps: 0,
   checks: 0,
 };
@@ -578,11 +579,11 @@ function updateTelemetry() {
   const kmh = Math.abs(vehicle.speed) * 3.6;
   $('#readout').textContent = `${kmh.toFixed(0)} км/ч  ·  ${vehicle.drivetrain.rpm.toFixed(0)} rpm`;
   $('#telemetry').innerHTML =
-    `<b>${stat.fps.toFixed(0)} FPS</b> · frame ${stat.frameMs.toFixed(1)} ms · phys ${stat.physicsMs.toFixed(2)} ms · draw ${stat.renderMs.toFixed(1)} ms<br>Speed ${kmh.toFixed(0)} км/ч · gear ${vehicle.drivetrain.selector} ${vehicle.drivetrain.autoGear || ''} · газ ${Math.round(controls.input.throttle * 100)}%<br>${vehicle.mode} · ${vehicle.fan.length * 3} луч./кол. · ${stat.checks}/кадр · ${rayRate}/с · шины ${vehicle.contactMs.toFixed(2)} мс<br>` +
+    `<b>${stat.fps.toFixed(0)} FPS</b> · frame ${stat.frameMs.toFixed(1)} ms · phys ${stat.physicsMs.toFixed(2)} ms · soil ${stat.soilMs.toFixed(2)} ms · draw ${stat.renderMs.toFixed(1)} ms · mud FX ${spray.activeCount()}<br>Speed ${kmh.toFixed(0)} км/ч · gear ${vehicle.drivetrain.selector} ${vehicle.drivetrain.autoGear || ''} · газ ${Math.round(controls.input.throttle * 100)}%<br>${vehicle.mode} · ${vehicle.fan.length * 3} луч./кол. · ${stat.checks}/кадр · ${rayRate}/с · шины ${vehicle.contactMs.toFixed(2)} мс<br>` +
     vehicle.wheels
       .map(
         (w, i) =>
-          `${['FL', 'FR', 'RL', 'RR'][i]} load ${((w.FnAvg || w.Fn || 0) / 1000) | 0} kN · slip ${(w.slipSteady || 0).toFixed(2)} · travel ${(w.c || 0).toFixed(2)} m · ${w.surf?.name || '—'} ${Math.round((w.sink || 0) * 100)} см`,
+          `${['FL', 'FR', 'RL', 'RR'][i]} load ${((w.FnAvg || w.Fn || 0) / 1000) | 0} kN · slip ${(w.slipSteady || 0).toFixed(2)} · sink ${Math.round((w.sink || 0) * 100)} см · compact ${Math.round((w.compaction || 0) * 100)}% · grip ${(w.muRatio || 0).toFixed(2)} · crr ${(w.crrRatio || 0).toFixed(2)} · ${w.surf?.name || '—'}`,
       )
       .join('<br>');
 }
@@ -1304,6 +1305,7 @@ function frame(now) {
   let steps = 0;
   if (!paused) {
     acc += dt;
+    stat.soilMs = 0;
     while (acc >= H && steps < MAX_STEPS) {
       prev.copy(vehicle.pos);
       prevQ.copy(vehicle.quat);
@@ -1311,12 +1313,15 @@ function frame(now) {
         journey.stats.metres += Math.abs(vehicle.speed) * H;
       }
       vehicle.step(H, controls.input);
+      const soilStart = performance.now();
       deform(chunkManager, vehicle);
+      stat.soilMs += performance.now() - soilStart;
       world.step();
       vehicle.readBody();
       acc -= H;
       steps++;
     }
+    stat.soilMs /= Math.max(1, steps);
   }
   if (steps === MAX_STEPS) acc = 0;
   stat.physicsMs = performance.now() - t0;
@@ -1400,8 +1405,6 @@ function frame(now) {
           float v=dot(d,vec2(heading.z,-heading.x));
           float pool=sin(gp.x*3.8+sin(gp.z*1.73)+.21*sin(gp.z*13.))*cos(gp.z*1.9+gp.x)+.32*sin(gp.x*7.4-gp.z*5.1)+.27*cos(gp.x*2.1+gp.z*1.8);
           outgoingLight=mix(outgoingLight,vec3(.112,.089,.072)+.045*smoothstep(.89,.94,pool),damp*smoothstep(.41,.52,pool));
-          float ao=(1.-smoothstep(.45,1.56,abs(v)))*(1.-smoothstep(1.36,2.85,abs(u)));
-          outgoingLight*=1.-.79*ao*(1.-smoothstep(.25,1.65,hull.y-gp.y));
           #include <opaque_fragment>`,
           );
       };
@@ -1437,7 +1440,7 @@ function frame(now) {
       const dz = centerZ - vehicle.pos.z;
       group.visible = Math.abs(dz) < 78;
       if (!group.visible) continue;
-      const mat = group.userData.mat;
+      const mat = group.userData.treeMat;
       if (!mat.userData.hooked) {
         mat.userData.hooked = true;
         mat.onBeforeCompile = (shader) => {
@@ -1451,12 +1454,10 @@ function frame(now) {
           shader.fragmentShader =
             'uniform vec3 car; varying vec3 wp;\n' +
             shader.fragmentShader.replace(
-              '#include <clipping_planes_fragment>',
-              `#include <clipping_planes_fragment>
-          vec3 v=normalize(cameraPosition-car-vec3(0.,1.,0.));
-          vec3 d=wp-car-vec3(0.,1.,0.);
-          float t=dot(v,d);
-          if(v.x>.89&&d.x>2.0)discard; if(v.z<0. && t>1. && length(d-t*v)<3.6)discard; if(t>0.5 && length(d-t*v)<mix(1.89,2.28,fract(dot(floor(gl_FragCoord.xy),vec2(.754877,.56984)))))discard;`,
+              '#include <opaque_fragment>',
+              `float treeDistance=length(wp.xz-car.xz);
+          diffuseColor.a*=1.0-0.6*(1.0-smoothstep(3.6,5.4,treeDistance));
+          #include <opaque_fragment>`,
             );
         };
       }

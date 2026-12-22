@@ -1,83 +1,119 @@
 import * as T from 'three';
 
-// Fixed pools for wheel spray and muddy prints
+// Fixed, non-physical instance pools: fine droplets, visible clods, and tread fans.
 export function trail(root) {
-  const hidden = new T.Matrix4().makeScale(0, 0, 0),
-    obj = new T.Object3D();
-  function pool(g, n) {
-    const mesh = new T.InstancedMesh(g, new T.MeshBasicMaterial(), n);
+  const geometry = new T.IcosahedronGeometry(1, 0),
+    material = new T.MeshBasicMaterial({ vertexColors: true }),
+    dummy = new T.Object3D(),
+    color = new T.Color();
+  function pool(count) {
+    const mesh = new T.InstancedMesh(geometry, material, count),
+      hidden = new T.Matrix4().makeScale(0, 0, 0),
+      particles = Array.from({ length: count }, () => ({ life: 0, max: 1, size: 0.04, p: new T.Vector3(), v: new T.Vector3() }));
     mesh.frustumCulled = false;
+    for (let i = 0; i < count; i++) mesh.setMatrixAt(i, hidden);
     root.add(mesh);
-    for (let i = 0; i < n; i++) mesh.setMatrixAt(i, hidden);
-    return mesh;
+    return { mesh, particles, next: 0 };
   }
-  const drops = pool(new T.IcosahedronGeometry(1), 64),
-    tracks = pool(new T.BoxGeometry(0.205, 0.012, 0.128), 96);
-  const live = Array.from({ length: 64 }, () => ({ life: 0, p: new T.Vector3(), v: new T.Vector3() }));
-  let spray = 0,
-    print = 0,
-    travel = 0;
-  const c = new T.Color();
-  return (vehicle, dt, shift) => {
-    if (shift) {
-      for (const d of live) d.p.z += shift;
-      for (let j = 0; j < 96; j++) tracks.setMatrixAt(j, hidden);
-      tracks.instanceMatrix.needsUpdate = true;
+  const droplets = pool(144),
+    clods = pool(48),
+    fans = pool(64),
+    origin = new T.Vector3(),
+    velocity = new T.Vector3();
+  let clock = 0;
+  const hide = new T.Matrix4().makeScale(0, 0, 0);
+  function emit(poolRef, position, velocity, size, life, tint) {
+    const index = poolRef.next,
+      p = poolRef.particles[index];
+    poolRef.next = (index + 1) % poolRef.particles.length;
+    p.life = p.max = life;
+    p.size = size;
+    p.p.copy(position);
+    p.v.copy(velocity);
+    poolRef.mesh.setColorAt(index, color.set(tint));
+  }
+  function render(poolRef, dt) {
+    for (let i = 0; i < poolRef.particles.length; i++) {
+      const p = poolRef.particles[i];
+      if (p.life <= 0) {
+        poolRef.mesh.setMatrixAt(i, hide);
+        continue;
+      }
+      p.life -= dt;
+      p.v.y -= 9.2 * dt;
+      p.p.addScaledVector(p.v, dt);
+      if (p.p.y < 0.035) {
+        p.p.y = 0.035;
+        p.v.y *= -0.12;
+        p.life = Math.min(p.life, 0.08);
+      }
+      dummy.position.copy(p.p);
+      const scale = p.size * Math.min(1, p.life / (p.max * 0.25));
+      dummy.scale.set(scale * 1.15, scale, scale * 0.9);
+      dummy.rotation.set(0, Math.atan2(p.v.x, p.v.z), Math.atan2(p.v.x, Math.max(0.1, p.v.y)));
+      dummy.updateMatrix();
+      poolRef.mesh.setMatrixAt(i, dummy.matrix);
     }
-    const speed = Math.abs(vehicle.speed);
-    const spin = vehicle.wheels.reduce(
-      (s, w) => (w.surf?.mud && w.FnAvg > 0 ? Math.max(s, w.slipVel) : s),
-      0,
-    );
-    travel += (speed + Math.min(spin, 8)) * dt;
-    if (travel > 0.18) {
-      travel = 0;
+    poolRef.mesh.instanceMatrix.needsUpdate = true;
+    if (poolRef.mesh.instanceColor) poolRef.mesh.instanceColor.needsUpdate = true;
+  }
+  const update = (vehicle, dt, shift) => {
+    if (shift) for (const poolRef of [droplets, clods, fans])
+      for (const p of poolRef.particles) if (p.life > 0) p.p.z += shift;
+    clock += dt;
+    if (clock >= 0.045) {
+      clock %= 0.045;
       for (const w of vehicle.wheels) {
-        const water = w.surf?.name === 'Water',
-          mud = w.surf?.mud;
-        if (!w.contact || !(water || mud)) continue;
-        if (mud && !w.sink) {
-          obj.position.copy(w.P).addScaledVector(w.n, 0.018);
-          obj.scale.setScalar(1);
-          obj.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), w.n);
-          obj.rotateY(vehicle.yaw());
-          obj.updateMatrix();
-          tracks.setMatrixAt(print, obj.matrix);
-          tracks.setColorAt(print, c.set(0x493228));
-          print = (print + 1) % 96;
-          tracks.instanceColor.needsUpdate = tracks.instanceMatrix.needsUpdate = true;
+        if (!w.contact) continue;
+        if (w.surf?.name === 'Water') {
+          const waterSpeed = Math.abs(vehicle.speed);
+          if (waterSpeed > 0.6 && Math.random() < Math.min(0.7, waterSpeed * 0.055)) {
+            origin.copy(w.P).addScaledVector(w.n, 0.04);
+            velocity.copy(vehicle.fwd).multiplyScalar(-Math.sign(vehicle.speed) * (0.25 + Math.random() * 0.45))
+              .addScaledVector(w.spinAxis, (Math.random() - 0.5) * 0.8);
+            velocity.y = 0.55 + Math.random() * 1.05;
+            emit(droplets, origin, velocity, 0.026 + Math.random() * 0.02, 0.25 + Math.random() * 0.12, 0xb9eee2);
+          }
+          continue;
         }
-        const churn = water
-          ? 1
-          : Math.min(1, 0.12 + (w.wetness || 0) * 0.4 + (w.sink || 0) * 1.6 + w.slipVel * 0.16);
-        for (let j = 0; j < Math.ceil(3 * churn); j++) {
-          const a = live[spray];
-          a.life = 0.25 + 0.21 * churn;
-          a.p.copy(w.P);
-          if (water) a.p.y = Math.max(0.35, a.p.y);
-          a.v
-            .copy(vehicle.fwd)
-            .multiplyScalar(
-              -(water ? vehicle.speed : vehicle.drivetrain.w[w.i + 2] * vehicle.R) * Math.random() * 0.26,
-            )
-            .addScaledVector(w.spinAxis, w.side * (1 + Math.random()));
-          a.v.y = Math.random() * 2.9 * churn + 0.63;
-          drops.setColorAt(spray, c.set(water ? 0xc6fff5 : 0x68462a));
-          spray = (spray + 1) % 64;
+        if (!w.surf?.mud || !(w.wetness > 0)) continue;
+        const spin = vehicle.drivetrain.w[w.i + 2],
+          slip = Math.min(1, (w.slipVel || 0) / 7),
+          depth = Math.min(1, (w.sink || 0) / 0.24),
+          load = Math.min(1.25, (w.FnAvg || 0) / 5200),
+          moisture = Math.min(1, (w.wetness || 0) * 1.6),
+          intensity = Math.min(1, slip * (0.32 + moisture * 0.45 + depth * 0.33) * Math.max(0.35, load)),
+          direction = Math.sign(spin || vehicle.speed || 1);
+        origin.copy(w.P).addScaledVector(w.n, 0.05);
+        if (intensity < 0.035) continue;
+        const count = 1 + Math.round(3 * intensity);
+        for (let j = 0; j < count; j++) {
+          const lateral = (Math.random() - 0.5) * 4.2;
+          velocity.copy(vehicle.fwd).multiplyScalar(-direction * (0.8 + Math.random() * 2.4))
+            .addScaledVector(w.spinAxis, lateral).addScaledVector(w.n, 1.0 + Math.random() * (1.5 + 2.2 * intensity));
+          emit(droplets, origin, velocity, 0.018 + Math.random() * 0.022, 0.24 + Math.random() * 0.2, 0x78583c);
+          if (j % 2 === 0 && intensity > 0.16) {
+            velocity.copy(vehicle.fwd).multiplyScalar(-direction * (0.8 + Math.random() * 2.1))
+              .addScaledVector(w.spinAxis, lateral * 0.75).addScaledVector(w.n, 1.5 + Math.random() * 2.8);
+            emit(clods, origin, velocity, 0.055 + Math.random() * 0.055, 0.42 + Math.random() * 0.3,
+              Math.random() < 0.5 ? 0x493326 : 0x735039);
+          }
+        }
+        if (intensity > 0.22) {
+          velocity.copy(vehicle.fwd).multiplyScalar(-direction * (1.5 + intensity * 3.2))
+            .addScaledVector(w.spinAxis, (Math.random() - 0.5) * 2)
+            .addScaledVector(w.n, 0.75 + intensity * 1.5);
+          emit(fans, origin, velocity, 0.06 + intensity * 0.045, 0.32 + intensity * 0.18, 0x62452f);
         }
       }
     }
-    live.forEach((a, i) => {
-      if (a.life <= 0) return;
-      a.life -= dt;
-      a.v.y -= 10 * dt;
-      a.p.addScaledVector(a.v, dt);
-      obj.position.copy(a.p);
-      obj.scale.setScalar(Math.max(0, a.life * 0.17));
-      obj.updateMatrix();
-      drops.setMatrixAt(i, obj.matrix);
-    });
-    drops.instanceMatrix.needsUpdate = true;
-    if (drops.instanceColor) drops.instanceColor.needsUpdate = true;
+    render(droplets, dt);
+    render(clods, dt);
+    render(fans, dt);
   };
+  update.activeCount = () =>
+    droplets.particles.reduce((n, p) => n + (p.life > 0), 0) +
+    clods.particles.reduce((n, p) => n + (p.life > 0), 0) +
+    fans.particles.reduce((n, p) => n + (p.life > 0), 0);
+  return update;
 }

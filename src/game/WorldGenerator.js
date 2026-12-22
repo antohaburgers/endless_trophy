@@ -251,10 +251,10 @@ export function makeChunkPlan(seed, index) {
       f += [4.9, 0.25, 2.35, 1.1][b] * bell(z / (b ? 12 : 8)) * S(6, 2, d) * env(z);
     }
     if (type === 'mud' || (type === 'fork' && b === 1)) {
-      const rut = bell((d - 0.82 - 0.13 * Math.sin(z)) / 0.39);
+      // Mud starts as irregular wet ground; tyre-shaped ruts belong to Soil.
       f +=
         S(21, 13, Math.abs(z)) *
-        ((b ? 0.1 : 0.22) * Math.sin(z * 0.87 + x) * 0.6 - rut * (b ? 0.15 : 0.32) - 0.31 * bell(z / 12));
+        (0.11 * Math.sin(z * 0.87 + x) * 0.6 - 0.12 * bell(z / 12));
     }
     if (type === 'wash' || type === 'logs') {
       const skew = dx * (0.6 + 0.26 * Math.sin(phase));

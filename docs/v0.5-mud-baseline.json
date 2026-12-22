@@ -1,0 +1,36 @@
+{
+  "baseline": "backup/v0.5.0",
+  "commit": "895e16c",
+  "purpose": "Comparison-only record of the v0.5 mud parameters before v0.5.1 refinement.",
+  "mudSurface": {
+    "mu": 0.42,
+    "crr": 0.10,
+    "kPeak": 0.30,
+    "aPeak": 0.22,
+    "C": 1.05,
+    "soft": 1.0
+  },
+  "soil": {
+    "pitchM": 0.125,
+    "updateHz": 20,
+    "sinkLimitMudM": "clamp(0.24 + 0.16*sin(z*0.37 + x*0.61) + 0.105*cos(x*1.8), 0.075, 0.5)",
+    "sinkTarget": "limit * clamp((pressure/(12500/tyreWidth + 84000))^(1/1.15) + 0.55*shear, 0, 1)",
+    "shear": "1 - exp(-abs(slipVelocity)*0.23)",
+    "pressure": "FnAvg/(2*footprintLength*tyreWidth)",
+    "plasticDepthMax": "local sink limit; up to 0.5 m",
+    "berm": "up to 0.065 m; 0.002 m per stamp when outside footprint"
+  },
+  "tyreMudModifiers": {
+    "extraCrrRatio": "d*(2.1 + 1.7*d) + 0.18*wetness",
+    "gripRatio": "max(0.36, 1 - 0.46*slipShear - 0.22*d)",
+    "d": "sink / tyreRadius",
+    "slipShear": "1 - exp(-abs(slipVelocity)*0.25)"
+  },
+  "trackedBaselineSources": [
+    "src/vehicle/tire.js",
+    "src/game/Soil.js",
+    "src/vehicle/SoftVehicle.js",
+    "src/game/WorldGenerator.js"
+  ],
+  "change": "The immutable Git tag backup/v0.5.0 points to the exact baseline commit."
+}

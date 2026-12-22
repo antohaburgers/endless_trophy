@@ -1,4 +1,4 @@
-# Endless Trophy — v0.5 · Soft Terrain
+# Endless Trophy — v0.5.1 · Mud Refinement
 
 An isometric off-road journey built around the v0.1 vehicle solver. Drive through a procedural forest corridor, take the branch you prefer, return along the route, or recover the vehicle from its last safe position. The original proving ground remains available from the pause menu.
 

@@ -50,27 +50,32 @@ export function decorate(group, plan) {
     f: new T.BoxGeometry(),
     g: new T.ConeGeometry(1, 1, 4),
   };
-  function put(k, c, x, y, z, w, h, l, rx = 0, rz = 0, ry = rand() * 6.28) {
-    if (!batches.has(k)) batches.set(k, []);
+  function put(k, c, x, y, z, w, h, l, rx = 0, rz = 0, ry = rand() * 6.28, isTree = false) {
+    const batch = isTree ? `tree:${k}` : k;
+    if (!batches.has(batch)) batches.set(batch, []);
     dummy.position.set(x, y, z);
     dummy.scale.set(w, h, l);
     dummy.rotation.set(rx, ry, rz, 'YXZ');
     dummy.updateMatrix();
-    batches.get(k).push([dummy.matrix.clone(), c]);
+    batches.get(batch).push([dummy.matrix.clone(), c]);
   }
+  const putTree = (...args) => {
+    while (args.length < 11) args.push(undefined);
+    return put(...args, true);
+  };
   const { heightAt: H, trees, riverZ, routeAtZ: path, type } = plan;
   function tree(x, y, z, h, r, i) {
     const kind = i % 6;
     const pine = kind < 3,
       base = pine ? [0x185846, 0x2c6650, 0x376646][kind] : [0x618636, 0x88a43b, 0xcb9033][kind - 3];
     const bark = kind === 4 ? 0xe2d7ad : 0x714328;
-    put('t', bark, x, y + h * 0.31, z, r, h * 0.69, r);
+    putTree('t', bark, x, y + h * 0.31, z, r, h * 0.69, r);
     for (let d = -1; d <= 1; d += 2)
-      put('t', bark, x + d * r, y + 0.14, z, r * 0.45, 0.67, r * 0.48, 0, d * 0.89, 0);
+      putTree('t', bark, x + d * r, y + 0.14, z, r * 0.45, 0.67, r * 0.48, 0, d * 0.89, 0);
     if (pine) {
       for (let j = 0; j < 4; j++) {
         let size = (1.02 - j * 0.17) * h * (kind === 1 ? 0.31 : 0.247);
-        put(
+        putTree(
           'p',
           new T.Color(base).multiplyScalar(0.78 + 0.27 * j),
           x + 0.09 * rand(),
@@ -87,7 +92,7 @@ export function decorate(group, plan) {
       for (let j = 0; j < 5; j++) {
         const a = j * 1.65,
           w = h * (kind === 4 ? 0.167 : 0.228);
-        put(
+        putTree(
           'b',
           new T.Color(base).multiplyScalar(0.8 + j * 0.123),
           x + (j === 4 ? 0 : Math.cos(a) * w * 0.76),
@@ -148,10 +153,10 @@ export function decorate(group, plan) {
     const x = t.x * 0.91,
       z = t.z + 0.5,
       y = H(x, z);
-    put('t', 0x845335, x, y + 0.23, z, 0.26, 0.56, 0.26);
-    put('t', 0xe3b572, x, y + 0.52, z, 0.174, 0.016, 0.174);
+      putTree('t', 0x845335, x, y + 0.23, z, 0.26, 0.56, 0.26);
+    putTree('t', 0xe3b572, x, y + 0.52, z, 0.174, 0.016, 0.174);
     for (let j = 0; j < 3; j++)
-      put('t', 0x69402a, x + 0.29 * j, y + 0.08, z - 0.36, 0.039, 0.78, 0.037, 1.44);
+      putTree('t', 0x69402a, x + 0.29 * j, y + 0.08, z - 0.36, 0.039, 0.78, 0.037, 1.44);
   }
   geo.log = new T.CylinderGeometry(1, 1, 1, 10);
   for (const { x, y, z, r, length, angle } of plan.logs) {
@@ -194,17 +199,22 @@ export function decorate(group, plan) {
         0,
       );
   const meshes = [];
+  const treeMat = new T.MeshStandardMaterial({ flatShading: true, roughness: 0.92, transparent: true, depthWrite: false });
   for (const [k, list] of batches) {
-    const m = new T.InstancedMesh(geo[k], mat, list.length);
+    const isTree = k.startsWith('tree:');
+    const m = new T.InstancedMesh(geo[isTree ? k.slice(5) : k], isTree ? treeMat : mat, list.length);
     list.forEach(([matrix, c], i) => {
       m.setMatrixAt(i, matrix);
       m.setColorAt(i, color.set(c));
     });
     m.castShadow = k !== 'g';
     m.receiveShadow = true;
+    m.userData.isTree = isTree;
     group.add(m);
     meshes.push(m);
   }
   group.userData.foliage = meshes;
+  group.userData.trees = meshes.filter((mesh) => mesh.userData.isTree);
   group.userData.mat = mat;
+  group.userData.treeMat = treeMat;
 }

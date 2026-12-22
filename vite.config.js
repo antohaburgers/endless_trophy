@@ -2,17 +2,19 @@ import { parseFile } from 'music-metadata';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { defineConfig } from 'vite';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 const version = process.env.VITE_APP_VERSION || process.env.GITHUB_SHA || 'local-build';
 function pwaBuildMetadata() {
   return {
     name: 'endless-trophy-pwa-metadata',
-    async closeBundle() {
+    async writeBundle() {
       const out = resolve('dist');
       const tracks = [];
-      for (const name of readdirSync(join(out, 'music')).sort()) {
+      const musicDir = join(out, 'music');
+      mkdirSync(musicDir, { recursive: true });
+      for (const name of readdirSync(musicDir).sort()) {
         if (!/\.mp3$/i.test(name)) continue;
         const path = join(out, 'music', name);
         const hash = createHash('sha256');

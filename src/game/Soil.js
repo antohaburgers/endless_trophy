@@ -126,10 +126,24 @@ export class Soil {
       for (let a = 0; a <= N; a++)
         for (let b = 0; b <= N; b++) {
           const q = a * (N + 1) + b,
-            h = (this.cells.get(key(tile.i + a, tile.j + b)) || 0) * 0.001;
+            i = tile.i + a,
+            j = tile.j + b,
+            mm = this.cells.get(key(i, j)) || 0,
+            h = mm * 0.001;
           p.setY(q, tile.base[3 * q + 1] - h);
-          const tint = h > 0 ? 1 - Math.min(0.64, h * 4) : h < 0 ? 1.21 : 1;
-          for (let d = 0; d < 3; d++) c.array[3 * q + d] = tile.paint[3 * q + d] * tint;
+          const neighbor = Math.max(
+              Math.abs(mm - (this.cells.get(key(i - 1, j)) || 0)),
+              Math.abs(mm - (this.cells.get(key(i + 1, j)) || 0)),
+              Math.abs(mm - (this.cells.get(key(i, j - 1)) || 0)),
+              Math.abs(mm - (this.cells.get(key(i, j + 1)) || 0)),
+            ) * 0.001,
+            lip = clamp(neighbor / 0.038, 0, 1),
+            tint = h > 0 ? 1 - Math.min(0.72, h * 2.45) : h < 0 ? 1.14 : 1,
+            mudTint = h > 0 ? clamp(h * 2.8, 0, 0.78) : 0,
+            base = 3 * q;
+          c.array[base] = tile.paint[base] * tint * (1 - 0.18 * mudTint) + 0.27 * mudTint;
+          c.array[base + 1] = tile.paint[base + 1] * tint * (1 - 0.2 * mudTint) + 0.16 * mudTint + lip * 0.055;
+          c.array[base + 2] = tile.paint[base + 2] * tint * (1 - 0.22 * mudTint) + 0.105 * mudTint + lip * 0.035;
         }
       p.needsUpdate = c.needsUpdate = true;
       g.computeVertexNormals();
@@ -150,7 +164,7 @@ export class Soil {
     const limit =
       this.data.plan.limit?.(x, z) ??
       (this.data.plan.type === 'mud'
-        ? clamp(0.24 + 0.16 * Math.sin(z * 0.37 + x * 0.61) + 0.105 * Math.cos(x * 1.8), 0.075, 0.5)
+        ? clamp(0.16 + 0.085 * Math.sin(z * 0.37 + x * 0.61) + 0.045 * Math.cos(x * 1.8), 0.09, 0.29)
         : this.data.plan.type === 'river' || this.data.plan.type === 'logs'
           ? 0.05
           : 0.14);
@@ -160,7 +174,7 @@ export class Soil {
     // compact, shear breaks the upper layer; hardpan limits plastic yield.
     const pressure = w.FnAvg / (2 * length * B);
     const shear = 1 - Math.exp(-Math.abs(w.slipVel) * 0.23);
-    const target = limit * clamp((pressure / (12500 / B + 84000)) ** (1 / 1.15) + 0.55 * shear, 0, 1);
+    const target = limit * clamp(0.52 * ((pressure / (12500 / B + 84000)) ** (1 / 1.15) + 0.55 * shear), 0, 1);
     const radius = Math.ceil((B + length + 0.16) / pitch);
     for (let u = a - radius; u <= a + radius; u++)
       for (let t = b - radius; t <= b + radius; t++) {
@@ -177,7 +191,9 @@ export class Soil {
         const along = Math.abs(dx * w.fwd.x + dz * w.fwd.z),
           side = Math.abs(dx * w.spinAxis.x + dz * w.spinAxis.z);
         const weight =
-          clamp((length + 0.105 - along) / 0.125, 0, 1) * clamp((B * 0.5 + 0.11 - side) / 0.125, 0, 1);
+          clamp((length + 0.105 - along) / 0.125, 0, 1) *
+          clamp((B * 0.5 + 0.11 - side) / 0.125, 0, 1) *
+          (0.78 + 0.22 * (0.5 + 0.5 * Math.cos(((along + w.spin * R) * Math.PI * 2) / 0.28)));
         const k = key(u, t),
           old = this.cells.get(k) || 0;
         let next = old;
@@ -185,14 +201,15 @@ export class Soil {
           const remaining = target * 1000 - Math.max(0, old);
           if (remaining > 0)
             next += Math.round(weight * Math.min(12 + 12 * shear, remaining * (0.11 + 0.32 * shear)));
-        } else if (old <= 0 && along < length && side > B * 0.5 + 0.11 && side < B * 0.5 + 0.23)
-          next = Math.max(-Math.round(limit * 65), old - 2);
+        } else if (along < length + 0.1 && side > B * 0.5 + 0.08 && side < B * 0.5 + 0.25)
+          next = Math.max(-55, old - Math.round(2 + 2 * shear));
         if (next !== old) {
           this.cells.set(k, next);
           this.mark(u, t);
         }
       }
     w.sink = Math.max(0, this.cells.get(key(a, b)) || 0) * 0.001;
+    w.compaction = clamp(w.sink / Math.max(0.09, limit), 0, 1);
   }
 }
 export function deform(m, v) {

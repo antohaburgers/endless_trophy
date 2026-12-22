@@ -87,9 +87,12 @@ export class Vehicle extends Base {
     if (this.transition && w.F0 > 0 && prev > 0) w.F0 += (prev - w.F0) * this.transition;
     if (this.mode !== 'Legacy' && w.surf?.mud && w.contact) {
       const d = (w.sink || 0) / this.R,
-        shear = 1 - Math.exp(-Math.abs(w.slipVel) * 0.25);
-      w.crrRatio += d * (2.1 + 1.7 * d) + 0.18 * (w.wetness || 0);
-      w.muRatio *= Math.max(0.36, 1 - 0.46 * shear - 0.22 * d);
+        shear = 1 - Math.exp(-Math.abs(w.slipVel) * 0.25),
+        packed = w.compaction || 0;
+      // The base mud coefficient already contributes rolling resistance;
+      // this term covers sinkage and remoulding only, at reduced strength.
+      w.crrRatio += 0.52 * (d * (2.1 + 1.7 * d) + 0.18 * (w.wetness || 0));
+      w.muRatio *= Math.max(0.48, Math.min(1.05, 1 - 0.34 * shear - 0.12 * d + 0.16 * packed * (1 - 0.55 * shear)));
     }
     this.contactMs += performance.now() - t;
   }
