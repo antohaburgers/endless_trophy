@@ -1,0 +1,186 @@
+import * as T from 'three';
+import { mulberry32 } from '../world/noise.js';
+
+const dummy = new T.Object3D(),
+  color = new T.Color();
+export function terrainColor(plan, x, z, h) {
+  const { type, routeAtZ, mud, riverZ, index } = plan;
+  const Z = z - index * 40;
+  const wave = Math.sin(2.7 * x + Z) * Math.cos(Z * 2.5 - x * 0.74),
+    moss = Math.cos(x * 1.55 - Z * 0.85) * Math.sin(x * 0.41 + Z * 0.79);
+  const split = type === 'fork',
+    d = split ? Math.min(...[-1, 1].map((b) => Math.abs(x - routeAtZ(z, b)))) : Math.abs(x - routeAtZ(z));
+  const w = split ? 2.05 - 0.64 * Math.min(1, Math.abs(routeAtZ(z, 1) - routeAtZ(z))) : 2.05;
+  const bank = riverZ !== null && Math.abs(z - riverZ) < 3.45;
+  const wet = mud && ((x - mud.x) / mud.rx) ** 2 + ((z - mud.z) / mud.rz) ** 2 < 1 + 0.09 * wave;
+  color.set(moss > 0.3 ? 0x94ae4e : 0x84a449);
+  if (Math.abs(x) > 8) color.lerp(new T.Color(0x456c42), Math.min(1, (Math.abs(x) - 8) / 4));
+  if (d < w + 0.2 * wave) {
+    color.set(d > w - 0.31 ? 0xb19a54 : 0xd6a46b);
+    color.lerp(new T.Color(0x985c36), 0.75 * Math.max(0, 1 - Math.abs(d - 0.8) / 0.48));
+    if (d < 0.32 && moss > 0.3) color.set(0xc5ae66);
+  }
+  if (type === 'rocky' && Math.abs(z) < 18 && d < 4.2) color.set(d > 1.93 ? 0x948874 : 0xc7ac89);
+  if (wet) color.set(Math.abs(d - 0.8) < 0.32 ? 0x573c31 : 0x886044);
+  if (bank) color.set(h < 0.32 ? 0x5daca1 : 0xc9b386);
+  return color.multiplyScalar(0.95 + 0.12 * wave + 0.12 * moss);
+}
+
+export function decorate(group, plan) {
+  const rand = mulberry32(plan.seed ^ Math.imul(plan.index, 51947)),
+    batches = new Map();
+  const mat = new T.MeshStandardMaterial({ flatShading: true, roughness: 0.92 });
+  const geo = {
+    b: new T.DodecahedronGeometry(1),
+    r: new T.IcosahedronGeometry(1),
+    p: new T.CylinderGeometry(0.1, 1, 1, 8),
+    t: new T.CylinderGeometry(0.69, 1, 1, 7),
+    f: new T.BoxGeometry(),
+    g: new T.ConeGeometry(1, 1, 4),
+  };
+  function put(k, c, x, y, z, w, h, l, rx = 0, rz = 0, ry = rand() * 6.28) {
+    if (!batches.has(k)) batches.set(k, []);
+    dummy.position.set(x, y, z);
+    dummy.scale.set(w, h, l);
+    dummy.rotation.set(rx, ry, rz, 'YXZ');
+    dummy.updateMatrix();
+    batches.get(k).push([dummy.matrix.clone(), c]);
+  }
+  const { heightAt: H, trees, riverZ, routeAtZ: path, type } = plan;
+  function tree(x, y, z, h, r, i) {
+    const kind = i % 6;
+    const pine = kind < 3,
+      base = pine ? [0x185846, 0x2c6650, 0x376646][kind] : [0x618636, 0x88a43b, 0xcb9033][kind - 3];
+    const bark = kind === 4 ? 0xe2d7ad : 0x714328;
+    put('t', bark, x, y + h * 0.31, z, r, h * 0.69, r);
+    for (let d = -1; d <= 1; d += 2)
+      put('t', bark, x + d * r, y + 0.14, z, r * 0.45, 0.67, r * 0.48, 0, d * 0.89, 0);
+    if (pine) {
+      for (let j = 0; j < 4; j++) {
+        let size = (1.02 - j * 0.17) * h * (kind === 1 ? 0.31 : 0.247);
+        put(
+          'p',
+          new T.Color(base).multiplyScalar(0.78 + 0.27 * j),
+          x + 0.09 * rand(),
+          y + h * (0.414 + 0.15 * j),
+          z,
+          size,
+          h * 0.397,
+          size,
+          0.045,
+          rand() * 0.12,
+        );
+      }
+    } else {
+      for (let j = 0; j < 5; j++) {
+        const a = j * 1.65,
+          w = h * (kind === 4 ? 0.167 : 0.228);
+        put(
+          'b',
+          new T.Color(base).multiplyScalar(0.8 + j * 0.123),
+          x + (j === 4 ? 0 : Math.cos(a) * w * 0.76),
+          y + h * (0.55 + j * 0.065),
+          z + (j === 4 ? 0 : Math.sin(a) * w * 0.76),
+          w,
+          w * (kind === 4 ? 1.63 : 1.12),
+          w,
+          rand(),
+          0.1,
+        );
+      }
+    }
+  }
+  trees.forEach(({ x, z, radius, height }, i) => tree(x, H(x, z), z, height * 0.72, radius, i));
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 20; j++) {
+      const z = j * 2 - 19,
+        x = side * (14 + rand() * 2);
+      put('r', j % 3 ? 0x707765 : 0x99927e, x, 1.4, z, 3.1, 3.6 + rand() * 2, 3.6, 0.14);
+      tree(x, 3.3, z, 5 + rand() * 5, 0.31, j);
+      put('b', 0x496b47, side * 22, 1, z, 8, 6, 7);
+    }
+    for (let j = 0; j < 9; j++) {
+      const x = side * (10 + rand() * 2),
+        z = rand() * 38 - 19;
+      put('r', j % 2 ? 0x868477 : 0x666e64, x, H(x, z), z, 1.14, 1.24 + rand(), 1.58, 0.12);
+    }
+  }
+  for (let i = 0; i < 235; i++) {
+    const x = rand() * 22 - 11,
+      z = rand() * 39.8 - 19.9,
+      y = H(x, z);
+    const d = Math.min(...(type === 'fork' ? [-1, 1] : [0]).map((k) => Math.abs(x - path(z, k))));
+    if (riverZ !== null && Math.abs(z - riverZ) < 3) continue;
+    if (d < 2.2 || i % 6 === 0) {
+      const a = (0.025 + rand() * 0.099) * (type === 'rocky' ? 1.7 : 1);
+      put('r', i % 3 ? 0x9f815d : 0xf0cb92, x, y + 0.01, z, a, a * 0.42, a * 0.76);
+    } else if (i % 4 === 0) {
+      for (let j = 0; j < 4; j++) {
+        const w = 0.22 + rand() * 0.44,
+          xx = x + rand() - 0.5,
+          zz = z + rand() - 0.5;
+        put('b', [0x487832, 0x749633, 0x538539, 0x94aa36][j], xx, H(xx, zz) + 0.09, zz, w, w * 0.78, w);
+      }
+    } else {
+      for (let j = -2; j <= 2; j++) {
+        const xx = x + 0.085 * j,
+          zz = z + rand() * 0.25,
+          h = 0.13 + rand() * 0.28;
+        put('g', j % 2 ? 0x618627 : 0xa4bd3a, xx, H(xx, zz) + h * 0.36, zz, 0.066, h, 0.049, 0, -0.22 * j, 0);
+        if (i % 7 === 0)
+          put('r', i % 3 ? 0xffdc63 : 0xfff6d6, xx, H(xx, zz) + h * 0.84, zz, 0.066, 0.055, 0.07);
+      }
+    }
+  }
+  for (const t of trees.slice(0, 5)) {
+    const x = t.x * 0.91,
+      z = t.z + 0.5,
+      y = H(x, z);
+    put('t', 0x845335, x, y + 0.23, z, 0.26, 0.56, 0.26);
+    put('t', 0xe3b572, x, y + 0.52, z, 0.174, 0.016, 0.174);
+    for (let j = 0; j < 3; j++)
+      put('t', 0x69402a, x + 0.29 * j, y + 0.08, z - 0.36, 0.039, 0.78, 0.037, 1.44);
+  }
+  if (type !== 'river') {
+    const x = path(3) + (path(3) > 0 ? -4 : 4),
+      y = H(x, 3);
+    put('t', 0x714327, x, y + 0.19, 3, 0.27, 3, 0.27, Math.PI / 2, 0, 0);
+    put('t', 0xecc389, x, y + 0.19, 4.512, 0.22, 0.02, 0.22, Math.PI / 2, 0, 0);
+    put('t', 0x714327, x + 0.11, y + 0.4, 3, 0.083, 0.7, 0.086, 0, -0.56, 0);
+  } else {
+    const x = path(riverZ) + plan.bridgeShift;
+    for (let i = -10; i <= 10; i++)
+      put('f', i % 3 ? 0xb07a47 : 0xd69b5d, x, 0.755, riverZ + i * 0.248, 3.85, 0.064, 0.226, 0, 0, 0);
+    for (const side of [-1, 1])
+      for (let j = -1; j <= 1; j++)
+        put('t', 0x633e29, x + side * 1.91, 0.29, riverZ + 2.35 * j, 0.146, 1.72, 0.146);
+    for (let i = 0; i < 75; i++)
+      put(
+        'f',
+        i % 3 ? 0x72dacc : 0xd1fff1,
+        rand() * 21 - 11,
+        0.356 + rand() * 0.014,
+        riverZ + rand() * 4.74 - 2.37,
+        0.13 + rand() * 0.68,
+        0.015,
+        0.052,
+        0,
+        0,
+        0,
+      );
+  }
+  const meshes = [];
+  for (const [k, list] of batches) {
+    const m = new T.InstancedMesh(geo[k], mat, list.length);
+    list.forEach(([matrix, c], i) => {
+      m.setMatrixAt(i, matrix);
+      m.setColorAt(i, color.set(c));
+    });
+    m.castShadow = k !== 'g';
+    m.receiveShadow = true;
+    group.add(m);
+    meshes.push(m);
+  }
+  group.userData.foliage = meshes;
+  group.userData.mat = mat;
+}

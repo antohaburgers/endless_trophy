@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#101713" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Endless Trophy" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+    <meta name="app-version" content="__APP_VERSION__" />
+    <title>Endless Trophy</title>
+  </head>
+  <body>
+    <canvas id="c" aria-label="Внедорожное путешествие Endless Trophy"></canvas>
+    <div id="loading">ГОТОВИМ ПУТЕШЕСТВИЕ</div>
+    <header id="top">
+      <div class="brand">ENDLESS TROPHY <span>· FIRST JOURNEY</span></div>
+      <div class="journey-readout"><b id="readout">0 km/h</b><span id="distance">0.00 км</span></div>
+      <div id="journeyTitle">ЛЕСНОЕ ПУТЕШЕСТВИЕ</div>
+      <div id="zoneName">ЛЕСНАЯ ДОРОГА</div>
+      <div class="tools">
+        <select id="teleport" aria-label="Испытательная зона">
+          <option value="" disabled selected>Зона…</option>
+          <option value='{"x":0,"y":1.35,"z":5}'>Старт</option>
+          <option value='{"x":0,"y":1.35,"z":-3}'>Ступени</option>
+          <option value='{"x":11,"y":1.35,"z":-25}'>Брёвна</option>
+          <option value='{"x":0,"y":1.35,"z":-25}'>Камни</option>
+          <option value='{"x":-13,"y":2,"z":-45}'>Подъёмы</option>
+          <option value='{"x":20,"y":1.35,"z":-80}'>Вода / грязь</option>
+        </select>
+        <button id="cam" type="button">Камера</button>
+        <button id="reset" type="button">СБРОС</button>
+        <button id="labToggle" type="button">ПОЛИГОН</button>
+        <button id="pause" type="button" aria-label="Пауза">❚❚</button>
+      </div>
+    </header>
+    <button id="updateReady" hidden>Обновление готово · применить в меню</button>
+    <div id="telemetry" hidden></div>
+    <details id="dev">
+      <summary>РАЗРАБОТЧИК · НАСТРОЙКА И ДИАГНОСТИКА</summary>
+      <label>Масса <input id="mass" type="range" /><output id="massVal"></output></label>
+      <label>Пружины <input id="spring" type="range" /><output id="springVal"></output></label>
+      <label>Давление <input id="pressure" type="range" /><output id="pressureVal"></output></label>
+      <label>Руль <input id="steering" type="range" /><output id="steeringVal"></output></label>
+      <label>Сцепление <input id="grip" type="range" /><output id="gripVal"></output></label>
+      <div class="dev-actions">
+        <button id="defaults" type="button">По умолчанию</button>
+        <button id="export" type="button">Экспорт JSON</button>
+        <label class="import"
+          >Импорт JSON <input id="import" type="file" accept="application/json,.json" hidden
+        /></label>
+        <button id="audioUnlock" type="button">Двигатель / звук</button>
+      </div>
+    </details>
+    <section id="pauseLayer" hidden aria-label="Меню путешествия">
+      <div class="pause-card">
+        <div class="crest">
+          <svg viewBox="0 0 72 30" width="64" fill="none" stroke="currentColor" stroke-width="3">
+            <path d="M2 27 21 6 39 27M29 15 42 2 69 27H2M16 12l5 3 4-4m9 0 8 4 6-7" />
+          </svg>
+        </div>
+        <h1>ENDLESS<br /><em>TROPHY</em></h1>
+        <h2>Пауза</h2>
+        <button id="resume" class="primary">Продолжить</button>
+        <button id="newJourney">Новое путешествие</button>
+        <button id="recover">Восстановить автомобиль</button>
+        <button id="settings">Настройки</button>
+        <button id="labFromMenu">Испытательный полигон</button>
+        <button id="devButton">Диагностика</button>
+        <button id="home">В главное меню</button>
+        <aside hidden>
+          <h2>Настройки</h2>
+          <label
+            >Графика<select id="quality">
+              <option value="auto">Баланс</option>
+              <option value="low">Скорость</option>
+              <option value="high">Качество</option>
+            </select></label
+          >
+          <label>Кнопки на экране<input id="buttonsOn" type="checkbox" /></label>
+          <label>Звук<input id="soundOn" type="checkbox" /></label>
+          <button id="back" class="primary">Назад</button>
+          <small id="versionLabel"></small>
+        </aside>
+      </div>
+    </section>
+    <div id="touch" aria-label="Мобильное управление">
+      <div id="stick"><div id="stickPad"></div></div>
+      <div id="buttons">
+        <button id="gas" type="button">ГАЗ</button><button id="brake" type="button">ТОРМОЗ<br />↶ R</button>
+      </div>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
