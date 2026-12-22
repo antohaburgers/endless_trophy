@@ -1,4 +1,4 @@
-# Endless Trophy — v0.4 · True Offroad
+# Endless Trophy — v0.5 · Soft Terrain
 
 An isometric off-road journey built around the v0.1 vehicle solver. Drive through a procedural forest corridor, take the branch you prefer, return along the route, or recover the vehicle from its last safe position. The original proving ground remains available from the pause menu.
 
@@ -14,7 +14,15 @@ npm ci
 npm run dev
 ```
 
-Open the Vite URL in a desktop browser or iPhone Safari. On mobile, touch free space and drag horizontally to steer and use the two buttons at the right. On desktop use **W/S** or the arrow keys to drive, **A/D** to steer, **Space** for the handbrake, **C** for the camera, **R** to recover, **P/Esc** for pause, and **F** for developer settings. In the pause menu, open the Physics Yard to return to the v0.1 test polygon.
+Open the Vite URL in a desktop browser or iPhone Safari. On mobile, touch free space and drag horizontally to steer and slide up the right pedal for throttle and use the round button to brake or reverse. On desktop use **W/S** or the arrow keys to drive, **A/D** to steer, **Space** for the handbrake, **C** for the camera, **R** to recover, **P/Esc** for pause, and **F** for developer settings. In the pause menu, open the Physics Yard to return to the v0.1 test polygon.
+
+## Soft Terrain
+
+Choose **Пауза → Качество физики**. The 9 / 21 / 39 / 63 settings cast 3 rows across the tyre. The 39-ray preset is the default. Legacy runs the original integration, stops digging and keeps existing tracks. The 9-ray mode samples ±36° with extra radial reach, while the others span ±80°. Graphics adaptation never changes this choice. Raw data for the original vehicle are in legacy.json.
+
+The square-law pedal gives 25% throttle at half travel. Change the exponent in Settings. The mixer applies master gain to both the vehicle and the separate player. The proving ground zone selector includes 16 repeatable comparison lanes.
+
+Soft surfaces use a sparse 12.5 cm lattice, sampled for plastic flow at 20 Hz. Each modified 2.5 m tile shares geometry between Three.js and Rapier. Tyres, axle parts and hull meet the same mesh. The load per footprint, tyre width, sink limit and tread slip drive a simplified pressure / sinkage and shear law inspired by [Chrono SCM](https://api.projectchrono.org/vehicle_terrain.html). This game approximation has no calibrated soil data or bulk volume conservation. Only the active region retains full detail. A save keeps at most 8 chunks with up to 6000 changed nodes each.
 
 ## World and saving
 
@@ -32,6 +40,9 @@ npm run simtest
 node tools/height-test.mjs
 node tools/journey-test.mjs
 node tools/rig04.mjs
+node tools/rut-test.mjs
+node tools/soft-test.mjs
+node tools/soft-test.mjs yard
 node tools/replay.mjs
 ```
 
@@ -41,12 +52,12 @@ node tools/replay.mjs
 
 The vehicle physics code is adapted from [Arz-Gev/offroad](https://github.com/Arz-Gev/offroad), upstream revision `3cd0f503d242a7eee6b571051b009749be8744d1` (2026-12-08). The upstream MIT license is retained in [LICENSE](LICENSE); dependency and asset scope are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [CREDITS.md](CREDITS.md). The runtime uses the donor vehicle solver, not the complete donor game loop. The working physics baseline is tagged `physics-lab-v0.1` locally.
 
-The solver remains on its original 240 Hz step with the existing multi-ray tyre model, suspension, drivetrain, contact behavior, and vehicle parameters. The journey changes add streaming world colliders and attach wheel visuals under the body transform; they do not change the vehicle force calculations.
+The donor solver runs at 240 Hz with four substeps. SoftVehicle extends its contact fan and reuses its pressure model, force integration, suspension and drivetrain. A GPU vertex correction flattens the loaded tread.
 
 ## Known limitations
 
 - Terrain uses a compact low-poly heightfield and continuous vertex-coloured trails. The passability check is a conservative route clearance check, not a full vehicle simulation for each seed.
-- The river uses the existing water surface tire coefficients and multiple fords. There is no buoyancy, current force, or new mud deformation in this version.
+- The river uses the existing water surface tire coefficients and multiple fords. There is no buoyancy or current force in this version.
 - PWA cache generation and required-file coverage are checked in the build. Installation, offline restart, update handoff, and long-session memory have not been tested on a physical iPhone 13 Pro Max.
 - No iPhone FPS result is claimed. Desktop simulation tests are not mobile performance measurements.
 - The developer settings panel is retained from the lab; graphics quality has Auto/Light/High options. Full graphics, sound, and control settings are still limited.

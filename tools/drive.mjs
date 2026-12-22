@@ -1,7 +1,8 @@
+import { deform } from '../src/game/Soil.js';
 import R from '@dimforge/rapier3d-compat';
 import { Group } from 'three';
 import { ChunkManager } from '../src/game/ChunkManager.js';
-import { Vehicle } from '../src/vehicle/Vehicle.js';
+import { Vehicle } from '../src/vehicle/SoftVehicle.js';
 import { configure, selectDrive, together } from '../src/game/Setup.js';
 await R.init();
 export function run(i, seed = 42, low = false, lock = false, config = {}, branch = 0, full = false) {
@@ -18,6 +19,7 @@ export function run(i, seed = 42, low = false, lock = false, config = {}, branch
       surfaceAt: (c, pt) => m.surfaceAt(c, pt),
       substeps: 4,
     });
+  v.setFan('39', { stiff: 0.84 });
   v.arcadeAuto = true;
   v.drivetrain.setSelector('D');
   v.drivetrain.startEngine();
@@ -49,6 +51,7 @@ export function run(i, seed = 42, low = false, lock = false, config = {}, branch
       clutch: 0,
       handbrake: 0,
     });
+    deform(m, v);
     world.step();
     v.readBody();
     if (j > 240) {

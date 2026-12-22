@@ -10,11 +10,17 @@ let max = 0;
 for (const { plan, terrainCollider, centerZ } of m.chunks.values())
   for (let x = -12; x <= 12; x += 0.5)
     for (let z = -19; z < 20; z += 0.5) {
-      const t = terrainCollider.castRay(
-        new R.Ray({ x: x + 0.0003, y: 10, z: z + centerZ + 0.0003 }, { x: 0, y: -1, z: 0 }),
-        20,
-        true,
-      );
+      const t =
+        world.castRay(
+          new R.Ray({ x: x + 0.0003, y: 10, z: z + centerZ + 0.0003 }, { x: 0, y: -1, z: 0 }),
+          20,
+          true,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          (c) => m.colliderMap.has(c.handle),
+        )?.timeOfImpact ?? Infinity;
       max = Math.max(max, Math.abs(10 - t - plan.heightAt(x, z)));
     }
 console.log('Max terrain error (m)', max);

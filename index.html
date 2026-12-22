@@ -72,7 +72,7 @@
         <button id="resume" class="primary">Продолжить</button>
         <button id="newJourney">Новое путешествие</button>
         <button id="recover">Восстановить автомобиль</button>
-        <button id="settings">Настройки</button>
+        <button id="softOpen">Качество физики</button><button id="settings">Настройки</button>
         <button id="labFromMenu">Испытательный полигон</button>
         <button id="devButton">Диагностика</button>
         <button id="home">В главное меню</button>
@@ -92,14 +92,43 @@
               <option value="1.55">Дальний</option>
             </select></label
           >
-          <label>Руль<input id="sensitivity" type="range" min=".5" max="2" step=".1" value="1" /></label>
+          <label
+            >Педаль<select id="curve">
+              <option value="1">Линейная</option>
+              <option value="1.45">Мягкая</option>
+              <option value="2">Точная</option>
+            </select></label
+          ><label>Руль<input id="sensitivity" type="range" min=".5" max="2" step=".1" value="1" /></label>
           <label>Кнопки на экране<input id="buttonsOn" type="checkbox" /></label>
           <label>Звук<input id="soundOn" type="checkbox" /></label>
+          <details id="mixer"><summary>Микшер звука</summary></details>
           <button id="back" class="primary">Назад</button>
           <small
             >Руль появится под пальцем. Удерживая газ, веди палец вверх для плавной тяги. Переключай 4L и LOCK
             на скорости до 4 км/ч.</small
           ><small id="versionLabel"></small>
+        </aside>
+        <aside id="softPanel" hidden>
+          <h2>Качество физики</h2>
+          <label
+            >На колесо<select id="fanMode">
+              <option value="9">Минимум · 9</option>
+              <option value="21">Среднее · 21</option>
+              <option value="39">Максимум · 39</option>
+              <option value="63">Ультра · 63 (тест)</option>
+              <option value="Legacy">Legacy · 39</option>
+            </select></label
+          >
+          <small
+            >Legacy сохраняет исходные настройки шин и отключает дальнейшую деформацию грунта. Уже проложенные
+            колеи остаются.</small
+          >
+          <label>Показать лучи на полигоне<input id="showRays" type="checkbox" /></label>
+          <details id="tyreParams">
+            <summary>Параметры шин</summary>
+            <button id="preset">Сбросить настройки шин</button>
+          </details>
+          <button id="applySoft" class="primary">Применить</button>
         </aside>
         <div id="prep" hidden>
           <h2>Подготовка</h2>

@@ -1,3 +1,4 @@
+import { Soil } from './Soil.js';
 import * as THREE from 'three';
 import { SURFACES } from '../vehicle/tire.js';
 import { makeChunkPlan, WORLD_CONFIG } from './WorldGenerator.js';
@@ -12,8 +13,12 @@ export class ChunkManager {
     root,
     seed = 1,
     originIndex = 0,
+    history = [],
+    course = null,
     onSurfaceCount = null,
   }) {
+    this.course = course;
+    this.history = new Map(history);
     this.THREE = Three;
     this.RAPIER = RAPIER;
     this.world = world;
@@ -79,6 +84,7 @@ export class ChunkManager {
 
   *bake(index) {
     const plan = makeChunkPlan(this.seed, index);
+    if (this.course && index === 3) this.course(plan);
     const nx = WORLD_CONFIG.gridX,
       nz = WORLD_CONFIG.gridZ;
     const samples = new Array(nx * nz),
@@ -141,14 +147,29 @@ export class ChunkManager {
     const body = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.fixed().setTranslation(0, WORLD_CONFIG.heightScale / 2, centerZ),
     );
+    const colliderHandles = [],
+      info = { plan, centerZ, samples };
+    const soil = new Soil(
+      this,
+      { plan, vertices, colors, wet, indices, terrainGeo },
+      group,
+      body,
+      info,
+      colliderHandles,
+      WORLD_CONFIG.heightScale / 2,
+    );
     const terrainCollider = this.world.createCollider(
-      RAPIER.ColliderDesc.trimesh(vertices, new Uint32Array(indices), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES)
+      RAPIER.ColliderDesc.trimesh(
+        vertices,
+        new Uint32Array(soil.fixed),
+        RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES,
+      )
         .setTranslation(0, -WORLD_CONFIG.heightScale / 2, 0)
         .setFriction(0.84),
       body,
     );
-    const colliderHandles = [terrainCollider.handle];
-    this.colliderMap.set(terrainCollider.handle, { plan, centerZ, samples });
+    colliderHandles.push(terrainCollider.handle);
+    this.colliderMap.set(terrainCollider.handle, info);
 
     decorate(group, plan);
     plan.trees.forEach((tree) => {
@@ -223,12 +244,29 @@ export class ChunkManager {
       group.add(water);
     }
     this.root.add(group);
-    this.chunks.set(index, { index, plan, group, body, terrainCollider, centerZ, colliderHandles });
+    this.chunks.set(index, { index, soil, plan, group, body, terrainCollider, centerZ, colliderHandles });
     if (this.onSurfaceCount) this.onSurfaceCount(this.colliderMap.size);
     return this.chunks.get(index);
   }
 
+  snapshot() {
+    const records = new Map(this.history);
+    for (const c of this.chunks.values()) if (c.soil.cells.size) records.set(c.index, c.soil.cells);
+    return [...records]
+      .sort(
+        ([a], [b]) =>
+          Number(this.chunks.has(b)) - Number(this.chunks.has(a)) ||
+          Math.abs(a - this.originIndex) - Math.abs(b - this.originIndex),
+      )
+      .slice(0, 8)
+      .map(([i, cells]) => [i, [...cells].slice(-6000)]);
+  }
   remove(index, chunk) {
+    if (chunk.soil.cells.size) {
+      this.history.delete(index);
+      this.history.set(index, [...chunk.soil.cells].slice(-6000));
+      if (this.history.size > 8) this.history.delete(this.history.keys().next().value);
+    }
     this.root.remove(chunk.group);
     chunk.group.userData.mat.dispose();
     chunk.group.traverse((o) => {

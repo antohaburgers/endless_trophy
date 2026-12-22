@@ -25,14 +25,18 @@ export function trail(root) {
       tracks.instanceMatrix.needsUpdate = true;
     }
     const speed = Math.abs(vehicle.speed);
-    travel += speed * dt;
+    const spin = vehicle.wheels.reduce(
+      (s, w) => (w.surf?.mud && w.FnAvg > 0 ? Math.max(s, w.slipVel) : s),
+      0,
+    );
+    travel += (speed + Math.min(spin, 8)) * dt;
     if (travel > 0.18) {
       travel = 0;
       for (const w of vehicle.wheels) {
         const water = w.surf?.name === 'Water',
           mud = w.surf?.mud;
         if (!w.contact || !(water || mud)) continue;
-        if (mud) {
+        if (mud && !w.sink) {
           obj.position.copy(w.P).addScaledVector(w.n, 0.018);
           obj.scale.setScalar(1);
           obj.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), w.n);
@@ -43,16 +47,21 @@ export function trail(root) {
           print = (print + 1) % 96;
           tracks.instanceColor.needsUpdate = tracks.instanceMatrix.needsUpdate = true;
         }
-        for (let j = 0; j < 3; j++) {
+        const churn = water
+          ? 1
+          : Math.min(1, 0.12 + (w.wetness || 0) * 0.4 + (w.sink || 0) * 1.6 + w.slipVel * 0.16);
+        for (let j = 0; j < Math.ceil(3 * churn); j++) {
           const a = live[spray];
-          a.life = 0.46;
+          a.life = 0.25 + 0.21 * churn;
           a.p.copy(w.P);
           if (water) a.p.y = Math.max(0.35, a.p.y);
           a.v
             .copy(vehicle.fwd)
-            .multiplyScalar(-speed * Math.random() * 0.26)
+            .multiplyScalar(
+              -(water ? vehicle.speed : vehicle.drivetrain.w[w.i + 2] * vehicle.R) * Math.random() * 0.26,
+            )
             .addScaledVector(w.spinAxis, w.side * (1 + Math.random()));
-          a.v.y = Math.random() * 2.9 + 0.63;
+          a.v.y = Math.random() * 2.9 * churn + 0.63;
           drops.setColorAt(spray, c.set(water ? 0xc6fff5 : 0x68462a));
           spray = (spray + 1) % 64;
         }

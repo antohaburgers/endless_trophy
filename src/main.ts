@@ -1,8 +1,12 @@
+import { deform } from './game/Soil.js';
+import { course, stations } from './game/Course.js';
+let station = null;
 import { radio } from './game/Radio.js';
 let resumeMusic;
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d';
-import { Vehicle } from './vehicle/Vehicle.js';
+import { Vehicle } from './vehicle/SoftVehicle.js';
+import { prefs, bindSoft, rays, tyreSkin } from './game/SoftPanel.js';
 import { makeCarParams } from './vehicle/carParams.js';
 import { SURFACES } from './vehicle/tire.js';
 import { ChunkManager } from './game/ChunkManager.js';
@@ -257,6 +261,7 @@ function buildCar() {
   spray = trail(worldRoot);
   carRoot = model.root;
   wheelVisuals = model.wheels;
+  for (const item of wheelVisuals) item.skin = tyreSkin(item.wheel, physics.tire.radius);
   beams = model.beams;
   worldRoot.add(carRoot);
 }
@@ -269,12 +274,14 @@ function createControls() {
     pad = $('#stickPad');
   let steerPointer = null,
     steerX = 0;
-  let origin = 0;
+  let origin = 0,
+    originY = 0;
   const area = $('#c');
   area.addEventListener('pointerdown', (e) => {
     if (paused || document.body.classList.contains('noTouch') || steerPointer !== null) return;
     steerPointer = e.pointerId;
     origin = e.clientX;
+    originY = e.clientY;
     stick.hidden = false;
     stick.style.left = origin + 'px';
     stick.style.top = e.clientY + 'px';
@@ -285,7 +292,9 @@ function createControls() {
     if (e.pointerId !== steerPointer) return;
     const dx = e.clientX - origin;
     steerX = Math.sign(dx) * clamp(((Math.abs(dx) - 4) * Number($('#sensitivity').value)) / 63, 0, 1);
-    pad.style.transform = 'translateX(' + steerX * 52 + 'px)';
+    const dy = e.clientY - originY,
+      scale = Math.min(1, 42 / Math.max(1, Math.hypot(dx, dy)));
+    pad.style.transform = 'translate(' + dx * scale + 'px,' + dy * scale + 'px)';
   });
   for (const evt of ['pointerup', 'pointercancel', 'lostpointercapture'])
     area.addEventListener(evt, (e) => {
@@ -296,19 +305,26 @@ function createControls() {
         stick.hidden = true;
       }
     });
-  let gasOrigin = 0,
-    gasLevel = 1;
+  let gasLevel = 0;
+  function pedal(y?: number) {
+    const el = $('#gas'),
+      r = el.getBoundingClientRect(),
+      x = y == null ? 0 : clamp((r.bottom - y - 13) / (r.height - 26), 0, 1);
+    gasLevel = x ** Number(prefs.curve);
+    el.style.setProperty('--travel', 100 * x + '%');
+    el.textContent = y == null ? 'ГАЗ' : Math.round(100 * gasLevel) + '%';
+  }
   for (const id of ['gas', 'brake']) {
     const el = $(`#${id}`);
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      if (paused || pointersHas(id)) return;
       ensureAudio();
       try {
         el.setPointerCapture(e.pointerId);
       } catch {}
       if (id === 'gas') {
-        gasOrigin = e.clientY;
-        gasLevel = 1;
+        pedal(e.clientY);
       }
       pointers.set(e.pointerId, id);
       el.classList.add('pressed');
@@ -316,14 +332,13 @@ function createControls() {
     if (id === 'gas')
       el.onpointermove = (e) => {
         if (pointers.get(e.pointerId) !== 'gas') return;
-        gasLevel = clamp(1 - (gasOrigin - e.clientY) / 105, 0.1, 1);
-        el.textContent = Math.round(gasLevel * 100) + '%';
+        pedal(e.clientY);
       };
     const up = (e) => {
       const key = pointers.get(e.pointerId);
       if (key === id) {
         pointers.delete(e.pointerId);
-        if (id === 'gas') el.textContent = 'ГАЗ';
+        if (id === 'gas') pedal();
         if (!pointersHas(id)) el.classList.remove('pressed');
       }
     };
@@ -333,7 +348,7 @@ function createControls() {
   }
   const release = () => {
     stick.hidden = true;
-    $('#gas').textContent = 'ГАЗ';
+    pedal();
     keys.clear();
     pointers.clear();
     steerPointer = null;
@@ -390,8 +405,9 @@ function createControls() {
       const kSteer =
         (keys.has('KeyA') || keys.has('ArrowLeft') ? -1 : 0) +
         (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
-      input.throttle = gas ? (pointersHas('gas') ? gasLevel : 1) : 0;
+      input.throttle = gas && !brake ? (pointersHas('gas') ? gasLevel : 1) : 0;
       input.brake = brake ? 1 : 0;
+      input.both = brake && gas;
       input.analogSteer = steerPointer !== null;
       input.steer = steerPointer !== null ? steerX : kSteer;
       input.handbrake = keys.has('Space') ? 1 : 0;
@@ -404,7 +420,16 @@ function createControls() {
 }
 let controls;
 function makeAudio() {
-  let ctx, node, params, noise, filter;
+  let ctx,
+    node,
+    params,
+    noise,
+    filter,
+    out,
+    squelch,
+    band,
+    bubble = 0,
+    lastDepth = 0;
   return {
     mute() {
       ctx?.suspend().catch(() => {});
@@ -425,8 +450,8 @@ function makeAudio() {
         outputChannelCount: [2],
       });
       params = node.parameters;
-      const out = ctx.createGain();
-      out.gain.value = 0.18;
+      out = ctx.createGain();
+      out.gain.value = 0.18 * prefs.master * prefs.engine;
       node.connect(out).connect(ctx.destination);
       const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = buf.getChannelData(0);
@@ -438,8 +463,14 @@ function makeAudio() {
       filter.type = 'lowpass';
       filter.frequency.value = 500;
       noise = ctx.createGain();
-      noise.gain.value = 0.015;
+      noise.gain.value = 0;
       src.connect(filter).connect(noise).connect(ctx.destination);
+      band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.Q.value = 3;
+      squelch = ctx.createGain();
+      squelch.gain.value = 0;
+      src.connect(band).connect(squelch).connect(ctx.destination);
       src.start();
       await ctx.resume();
       if (paused) ctx.suspend();
@@ -447,10 +478,42 @@ function makeAudio() {
     update() {
       if (!params) return;
       const s = vehicle.wheels.find((w) => w.contact)?.surf;
-      const splash = s?.name === 'Water',
-        speed = Math.min(1, Math.abs(vehicle.speed) / 9);
+      const time = ctx.currentTime;
+      out.gain.setTargetAtTime(0.18 * prefs.master * prefs.engine, time, 0.04);
+      let depth = 0,
+        spin = 0,
+        slip = 0,
+        wet = 0,
+        splash = false;
+      for (const w of vehicle.wheels) {
+        if (w.FnAvg <= 0) continue;
+        if (w.surf.name === 'Water') splash = true;
+        if (w.surf.mud) {
+          wet = Math.max(wet, w.wetness || 0.18);
+          depth = Math.max(depth, w.sink || 0);
+          spin = Math.max(spin, Math.abs(vehicle.drivetrain.w[w.i + 2] * vehicle.R));
+          slip = Math.max(slip, w.slipVel);
+        }
+      }
+      const churn = Math.min(1, spin * 0.15 + slip * 0.22 + Math.abs(vehicle.speed) * 0.08);
+      const pulse = Math.min(1, Math.abs(lastDepth - depth) * 19 + churn * wet * 1.5);
+      if (pulse > 0.02 && time > bubble) {
+        bubble = time + 0.06 + (0.24 + Math.random() * 0.28) * (1 - churn);
+        band.frequency.setValueAtTime(depth > lastDepth ? 480 : 160, time);
+        band.frequency.exponentialRampToValueAtTime(depth > lastDepth ? 95 : 540, time + 0.11);
+        squelch.gain.cancelScheduledValues(time);
+        squelch.gain.setTargetAtTime(prefs.master * prefs.mud * pulse * (0.28 + depth), time, 0.009);
+        squelch.gain.setTargetAtTime(0, time + 0.032, 0.038);
+      }
+      lastDepth = depth;
+      const speed = Math.min(1, Math.abs(vehicle.speed) / 9);
       noise.gain.setTargetAtTime(
-        0.024 + speed * (splash ? 0.22 : s?.mud ? 0.17 : 0.069),
+        prefs.master *
+          (splash
+            ? 0.5 * prefs.water * (0.024 + speed * 0.22)
+            : wet
+              ? prefs.mud * (0.02 + churn * 0.11 + depth * 0.15) * churn
+              : prefs.land * (0.024 + speed * 0.069)),
         ctx.currentTime,
         0.08,
       );
@@ -494,6 +557,7 @@ function updateCarVisuals(alpha) {
     v.g.position.copy(wheelLocal);
     v.g.quaternion.copy(inverseQ).multiply(w.q);
     v.wheel.rotation.x = -w.spin;
+    v.skin(w);
     if (i % 2 === 0) {
       const beam = beams[i / 2];
       beam.position.copy(w.axle.A).sub(p).applyQuaternion(inverseQ);
@@ -514,11 +578,11 @@ function updateTelemetry() {
   const kmh = Math.abs(vehicle.speed) * 3.6;
   $('#readout').textContent = `${kmh.toFixed(0)} км/ч  ·  ${vehicle.drivetrain.rpm.toFixed(0)} rpm`;
   $('#telemetry').innerHTML =
-    `<b>${stat.fps.toFixed(0)} FPS</b> · frame ${stat.frameMs.toFixed(1)} ms · phys ${stat.physicsMs.toFixed(2)} ms · draw ${stat.renderMs.toFixed(1)} ms<br>Speed ${kmh.toFixed(0)} км/ч · gear ${vehicle.drivetrain.selector} ${vehicle.drivetrain.autoGear || ''} · checks/frame ~${stat.checks}<br>` +
+    `<b>${stat.fps.toFixed(0)} FPS</b> · frame ${stat.frameMs.toFixed(1)} ms · phys ${stat.physicsMs.toFixed(2)} ms · draw ${stat.renderMs.toFixed(1)} ms<br>Speed ${kmh.toFixed(0)} км/ч · gear ${vehicle.drivetrain.selector} ${vehicle.drivetrain.autoGear || ''} · газ ${Math.round(controls.input.throttle * 100)}%<br>${vehicle.mode} · ${vehicle.fan.length * 3} луч./кол. · ${stat.checks}/кадр · ${rayRate}/с · шины ${vehicle.contactMs.toFixed(2)} мс<br>` +
     vehicle.wheels
       .map(
         (w, i) =>
-          `${['FL', 'FR', 'RL', 'RR'][i]} load ${((w.FnAvg || w.Fn || 0) / 1000) | 0} kN · slip ${(w.slipSteady || 0).toFixed(2)} · travel ${(w.c || 0).toFixed(2)} m · ${w.surf?.name || '—'}`,
+          `${['FL', 'FR', 'RL', 'RR'][i]} load ${((w.FnAvg || w.Fn || 0) / 1000) | 0} kN · slip ${(w.slipSteady || 0).toFixed(2)} · travel ${(w.c || 0).toFixed(2)} m · ${w.surf?.name || '—'} ${Math.round((w.sink || 0) * 100)} см`,
       )
       .join('<br>');
 }
@@ -653,6 +717,7 @@ function closePrep() {
   $('#prep').hidden = $('#rotateHint').hidden = true;
 }
 function bindExtras() {
+  stations.forEach((name, id) => $('#teleport').add(new Option(name, 'yard' + id)));
   for (const [id, label] of Object.entries(sections)) $('#teleport').add(new Option(label, 'section' + id));
   $('#range').onclick = () => switchMode(true);
   $('#lock').onclick = () => switchMode(false);
@@ -770,7 +835,10 @@ function startWorld(mode, saved = null) {
   gameMode = mode;
   paused = false;
   cameraMode = 'iso';
-  if (mode === 'journey') testIndex = null;
+  if (mode === 'journey') {
+    testIndex = null;
+    station = null;
+  }
   if (saved) config = { ...stock, ...saved.config };
   const legacy = saved && saved.generator !== 4;
   if (legacy) {
@@ -794,7 +862,12 @@ function startWorld(mode, saved = null) {
       : resuming
         ? saved.seed
         : (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-  const distance = testIndex !== null ? testIndex * 60 - 25 : resuming ? saved.distance || 0 : 0;
+  const distance =
+    testIndex !== null
+      ? testIndex * 60 - (station === null ? 25 : station === 7 ? 23 : 16)
+      : resuming
+        ? saved.distance || 0
+        : 0;
   const storedOrigin = resuming ? saved.originIndex || 0 : 0;
   const originIndex =
     testIndex !== null ? testIndex : resuming ? Math.floor((distance + 30) / WORLD_CONFIG.chunkLength) : 0;
@@ -827,7 +900,15 @@ function startWorld(mode, saved = null) {
   let spawn = { x: 0, y: 1.35, z: 5 },
     yaw = 0;
   if (mode === 'journey' || testIndex !== null) {
-    chunkManager = new ChunkManager({ RAPIER, world, root: worldRoot, seed, originIndex });
+    chunkManager = new ChunkManager({
+      RAPIER,
+      world,
+      root: worldRoot,
+      seed,
+      originIndex,
+      history: resuming ? saved.soil || [] : [],
+      course: station === null ? null : course(station),
+    });
     chunkManager.update(distance);
     const globalChunk = Math.floor((distance + 30) / WORLD_CONFIG.chunkLength),
       plan = chunkManager.chunks.get(globalChunk).plan;
@@ -847,6 +928,7 @@ function startWorld(mode, saved = null) {
       ? chunkManager?.surfaceAt(col, p) || SURFACES.dirt
       : surfaces.get(col?.handle) || SURFACES.dirt;
   vehicle = new Vehicle(RAPIER, world, physics, { position: spawn, yaw, surfaceAt, substeps: 4 });
+  vehicle.setFan(prefs.mode, prefs);
   if (resuming && saved.rotation?.length === 4) {
     vehicle.body.setRotation(
       { x: saved.rotation[0], y: saved.rotation[1], z: saved.rotation[2], w: saved.rotation[3] },
@@ -899,6 +981,7 @@ function saveProgress(force = false) {
   journey.lastSavedDistance = distance;
   saveManager.save({
     generator: 4,
+    soil: chunkManager.snapshot(),
     config,
     stats: journey.stats,
     low: vehicle.drivetrain.range === 'low',
@@ -931,6 +1014,7 @@ function setPaused(value) {
   document.body.classList.toggle('menu', value);
   document.body.classList.toggle('title', value && title);
   $('aside').hidden = true;
+  $('#softPanel').hidden = true;
   $('#labFromMenu').textContent = gameMode === 'lab' ? 'Вернуться в путешествие' : 'Испытательный полигон';
   if (value) $('#dev').open = false;
   $('#resume').hidden = title && !hasSave;
@@ -1049,6 +1133,7 @@ function registerPWA() {
   });
 }
 function bindUI() {
+  bindSoft(() => vehicle);
   for (const key of ['zoom', 'sensitivity']) {
     const el = $('#' + key);
     el.value = localStorage.getItem('et-' + key) || el.value;
@@ -1062,6 +1147,14 @@ function bindUI() {
   });
   $('#teleport').addEventListener('change', () => {
     if (gameMode !== 'lab') return;
+    if ($('#teleport').value.startsWith('yard')) {
+      station = Number($('#teleport').value.slice(4));
+      testIndex = 3;
+      startWorld('lab');
+      $('#teleport').selectedIndex = 0;
+      return;
+    }
+    station = null;
     if ($('#teleport').value.startsWith('section')) {
       testIndex = Number($('#teleport').value.slice(7));
       startWorld('lab');
@@ -1179,6 +1272,8 @@ let lastMenuFrame = 0,
   last = performance.now(),
   sample = 0,
   sampleFrames = 0;
+let raySum = 0,
+  rayRate = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   if (paused && now - lastMenuFrame < 100) {
@@ -1186,7 +1281,7 @@ function frame(now) {
     return;
   }
   lastMenuFrame = now;
-  const frameStart = performance.now();
+
   const elapsed = (now - last) / 1000;
   const dt = Math.min(0.06, elapsed);
   last = now;
@@ -1204,6 +1299,7 @@ function frame(now) {
     }
   }
   controls.update();
+  vehicle.queries = vehicle.contactMs = 0;
   const t0 = performance.now();
   let steps = 0;
   if (!paused) {
@@ -1215,6 +1311,7 @@ function frame(now) {
         journey.stats.metres += Math.abs(vehicle.speed) * H;
       }
       vehicle.step(H, controls.input);
+      deform(chunkManager, vehicle);
       world.step();
       vehicle.readBody();
       acc -= H;
@@ -1223,7 +1320,9 @@ function frame(now) {
   }
   if (steps === MAX_STEPS) acc = 0;
   stat.physicsMs = performance.now() - t0;
-  stat.checks = vehicle.wheels.length * 39 * steps;
+  stat.checks = vehicle.queries;
+  raySum += stat.checks;
+  rays(scene, vehicle, gameMode === 'lab' && $('#showRays').checked);
   updateCarVisuals(acc / H);
   if (!paused) {
     audio.update();
@@ -1365,9 +1464,11 @@ function frame(now) {
   const r0 = performance.now();
   renderer.render(scene, camera);
   stat.renderMs = performance.now() - r0;
-  stat.frameMs = performance.now() - frameStart;
+  stat.frameMs = elapsed * 1000;
   if (sample > 0.25) {
     stat.fps = sampleFrames / sample;
+    rayRate = Math.round(raySum / sample);
+    raySum = 0;
     sample = 0;
     sampleFrames = 0;
     if (!$('#telemetry').hidden) updateTelemetry();
@@ -1381,7 +1482,7 @@ function setupSettings() {
   const defaults = {
     mass: physics.bodyMass,
     spring: physics.axles[0].k,
-    pressure: physics.tire.pressure,
+    pressure: prefs.psi,
     steering: physics.steer.maxAngle,
     grip: physics.tire.grip || 1,
   };
@@ -1389,24 +1490,33 @@ function setupSettings() {
   try {
     saved = JSON.parse(localStorage.getItem('et-physics-config') || '{}');
   } catch {}
-  const cfg = { ...defaults, ...saved, spring: defaults.spring };
+  const cfg = { ...defaults, ...saved, pressure: prefs.psi, spring: defaults.spring };
   const fields = {
     mass: ['mass', 1500, 3500, 50],
     spring: ['spring', 20000, 100000, 1000],
-    pressure: ['pressure', 6, 38, 1],
+    pressure: ['pressure', 8, 35, 1],
     steering: ['steering', 0.2, 0.78, 0.01],
     grip: ['grip', 0.5, 1.5, 0.02],
   };
   function apply() {
     physics.bodyMass = cfg.mass;
     physics.tire.pressure = cfg.pressure;
+    $('#pressure').disabled = vehicle.mode === 'Legacy';
     physics.steer.maxAngle = cfg.steering;
     physics.tire.grip = cfg.grip;
     for (const ax of physics.axles) ax.k = cfg.spring;
     vehicle.P = physics;
     vehicle.axles.forEach((ax) => (ax.k = cfg.spring));
     vehicle.updateMass(true);
-    vehicle.setPressure(cfg.pressure);
+    if (vehicle.mode !== 'Legacy' && prefs.psi !== cfg.pressure) {
+      prefs.psi = cfg.pressure;
+      vehicle.goal.psi = cfg.pressure;
+      const slider = $('#soft-psi');
+      if (slider) {
+        slider.value = cfg.pressure;
+        slider.oninput();
+      }
+    }
     try {
       localStorage.setItem('et-physics-config', JSON.stringify(cfg));
     } catch {}
@@ -1420,6 +1530,7 @@ function setupSettings() {
     $(`#${id}`).max = max;
     $(`#${id}`).step = step;
     $(`#${id}`).oninput = (e) => {
+      cfg.pressure = prefs.psi;
       cfg[key] = Number(e.target.value);
       apply();
     };

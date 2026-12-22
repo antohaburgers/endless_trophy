@@ -1,3 +1,4 @@
+import { prefs } from './SoftPanel.js';
 export function radio() {
   const box = document.querySelector('#radio');
   const player = new Audio();
@@ -14,9 +15,10 @@ export function radio() {
   const volume = $('volume');
   volume.value = saved.volume ?? 0.4;
   function adjust() {
-    if (gain) gain.gain.value = +volume.value;
-    else player.volume = +volume.value;
+    if (gain) gain.gain.value = prefs.master * +volume.value;
+    else player.volume = prefs.master * +volume.value;
   }
+  window.addEventListener('mixchange', adjust);
   volume.oninput = () => {
     adjust();
     save();
@@ -33,6 +35,7 @@ export function radio() {
     if (!ctx && window.AudioContext) {
       try {
         ctx = new AudioContext();
+        player.volume = 1;
         gain = ctx.createGain();
         ctx.createMediaElementSource(player).connect(gain).connect(ctx.destination);
       } catch {

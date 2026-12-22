@@ -599,3 +599,70 @@ body:not(.lab) #testSetup,
 #prep .row button {
   padding: 0 7px;
 }
+#stick {
+  width: 138px;
+  height: 138px;
+  border-radius: 50%;
+  background: #102d2866;
+  border: 2px solid #ffffe799;
+}
+#stick:before,
+#stickPad:after {
+  display: none;
+}
+#stickPad {
+  width: 50px;
+  height: 50px;
+  background: #fffae5dc;
+  border: 2px solid #fff9;
+}
+#buttons #gas {
+  height: clamp(126px, 43dvh, 208px);
+  width: 78px;
+  border-radius: 38px;
+  color: #fff8df;
+  font-size: 16px;
+  text-shadow: 0 1px 4px #121b14;
+  background: linear-gradient(to top, #eba032eb var(--travel, 0%), #18352fb0 var(--travel, 0%));
+  touch-action: none;
+  transform: none;
+}
+#buttons #gas.pressed {
+  border-color: #fff6c4;
+  box-shadow: inset 0 0 0 5px #ffde8050;
+}
+#softPanel details,
+#mixer {
+  padding: 12px 4px;
+}
+#softPanel summary,
+#mixer summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+#softPanel small {
+  display: block;
+  line-height: 1.4;
+}
+#tyreParams input,
+#mixer input {
+  width: 42%;
+  touch-action: none;
+}
+#tyreParams button,
+#applySoft {
+  margin-top: 10px;
+}
+.title #softOpen {
+  display: none;
+}
+.lab #teleport {
+  max-width: 22vw;
+}
+#softPanel select {
+  max-width: 62%;
+}
+#softPanel details[open] summary,
+#mixer[open] summary {
+  margin-bottom: 12px;
+}

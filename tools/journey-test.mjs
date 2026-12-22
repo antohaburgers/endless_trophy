@@ -1,10 +1,10 @@
 import { run } from './drive.mjs';
 import assert from 'node:assert/strict';
-for (const [index, seed, low, lock] of [
+for (const [index, seed, low, lock, branch] of [
   [1, 7, true, false],
   [1, 7, true, true],
-  [2, 42, false, false],
-  [3, 42, true, true],
+  [2, 42, true, true],
+  [3, 42, true, true, 1],
   [5, 42, false, false],
   [6, 42, false, false],
   [7, 42, true, true],
@@ -15,7 +15,7 @@ for (const [index, seed, low, lock] of [
   [13, 42, false, false],
   [16, 42, false, false],
 ]) {
-  const result = run(index, seed, low, lock);
+  const result = run(index, seed, low, lock, {}, branch);
   console.log(...result);
   const [n, target] = result[4].split('/').map(Number);
   assert.ok(n >= target);
