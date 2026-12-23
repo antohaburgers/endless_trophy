@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#171b16"><meta name="description" content="Звуковой стенд Endless Trophy: девять двигателей, ручная настройка и одинаковый разгон для сравнения.">
+<title>Engine Sound Lab · Endless Trophy</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main>
+<header><p class="tag">ENDLESS TROPHY / ЛАБОРАТОРИЯ 01</p><h1>Engine Sound Lab</h1><p>Девять моторов. Ни одной записи. Сравни на одинаковых оборотах.</p></header>
+<section class="dash" aria-label="Стенд двигателя">
+  <div class="picker"><label for="motor">Мотор</label><select id="motor"></select></div>
+  <div class="readout">
+    <div id="signature" class="tag"></div>
+    <div class="rpm"><output id="rpm">0</output><span>ОБ/МИН</span></div>
+    <meter id="tach" min="0" max="8000" value="0" aria-label="Обороты"></meter>
+    <div id="state" role="status">Звук выключен</div>
+  </div>
+  <div class="commands">
+    <button id="power" class="primary" type="button">▶ Запустить</button>
+    <button id="compare" type="button">Сравнить: разгон</button>
+  </div>
+  <div class="inputrow"><label for="pedal">Газ <output id="n-pedal"></output></label><input id="pedal" type="range" min="0" max="100" value="0"></div>
+  <p class="micro">Отпусти ползунок — мотор вернётся на холостой. В режиме сравнения: 1500 → 2200 → 1500 об/мин при равной нагрузке для всех профилей.</p>
+</section>
+<section class="settings" aria-label="Настройки звука">
+  <div class="setting-head"><h2>Настройки</h2><button id="reset" type="button">Сбросить</button></div>
+  <div class="grid">
+    <label>Нагрузка <output id="n-load"></output><input id="load" type="range" min="0" max="100" value="35"></label>
+    <label>Наддув <output id="n-boost"></output><input id="boost" type="range" min="0" max="180" value="0"></label>
+    <label>Объём <output id="n-liters"></output><input id="liters" type="range" min=".25" max="18" step=".01"></label>
+    <label><span id="unitsLabel">Цилиндры</span> <output id="n-units"></output><input id="units" type="range" min="1" max="12"></label>
+    <label>Выпуск <output id="n-exhaust"></output><input id="exhaust" type="range" min="0" max="100" value="50"></label>
+    <label>Громкость <output id="n-volume"></output><input id="volume" type="range" min="0" max="100" value="66"></label>
+  </div>
+  <details><summary>Порядок и интервалы зажигания</summary><div class="ignition">
+    <label>Последовательность, через пробел<input id="order" type="text" inputmode="text" spellcheck="false"></label>
+    <label>Интервалы между импульсами, относительные<input id="intervals" type="text" inputmode="text" spellcheck="false"></label>
+    <button id="apply" type="button">Применить</button><span id="ignition-status" role="status"></span>
+  </div></details>
+</section>
+<footer>Изолированный прототип · Web Audio / AudioWorklet · Синтез, не записи реальных моторов</footer>
+</main><script type="module" src="./app.mjs"></script></body></html>
