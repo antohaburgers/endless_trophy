@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Route Lab · Endless Trophy</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111c19;color:#f3f1df;font:15px system-ui}header,main{max-width:1000px;margin:auto;padding:14px}header{display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid #405448}h1{font-size:23px;margin:0}header span,small{color:#afc0ac}main{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,300px);gap:18px}canvas{display:block;width:100%;height:75vh;touch-action:none;background:#172720;border:1px solid #405448}aside{display:grid;align-content:start;gap:10px}label{display:grid;grid-template-columns:1fr auto;gap:4px}input{font:inherit;width:100%;grid-column:span 2;accent-color:#c6cf8b}input[type=number],button{background:#233b32;color:inherit;border:1px solid #637668;border-radius:5px;padding:9px;font:inherit}button:first-of-type{background:#c5d69b;color:#142719;font-weight:650}button:disabled{opacity:.55}#legend,#stats{display:flex;gap:6px 12px;flex-wrap:wrap;margin:8px 0}#legend span{white-space:nowrap}i{display:inline-block;width:14px;height:4px;margin-right:4px;vertical-align:middle}#stats span{border-bottom:1px solid #415147;padding:3px 0}output{color:#d1daac}@media(max-width:680px){main{display:block}canvas{height:64svh}aside{margin-top:15px}header,main{padding:10px}}
+</style>
+<header><h1>Route Lab</h1><span>ENDLESS TROPHY / 0.10</span></header>
+<main><section><canvas aria-label="Карта местности и дорожной сети"></canvas><div id="legend"></div><small>● место　○ перекрёсток　◆ выход　·　Касание — название места</small><div id="stats"></div></section>
+<aside><label>Seed мира<input id="seed" type="number" min="0" max="4294967295" step="1"></label><div id="settings"></div><button id="new">Сгенерировать новый мир</button><button id="roads">Перегенерировать дороги</button><button id="reset">Сбросить настройки</button><small role="status" id="status"></small></aside></main>
+<script type="module" src="./src/route-lab/ui.js"></script></html>
