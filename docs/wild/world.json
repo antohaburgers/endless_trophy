@@ -1,0 +1,38 @@
+{
+  "seams": 393900,
+  "count": {
+    "bank": 142,
+    "logs": 98,
+    "field": 452,
+    "narrow": 219,
+    "crag": 123,
+    "forest": 267,
+    "river": 258,
+    "climb": 267,
+    "deep": 156,
+    "mud": 118,
+    "rocky": 103,
+    "snake": 79,
+    "ledge": 79,
+    "descent": 79,
+    "scour": 114,
+    "bog": 147,
+    "stairs": 110,
+    "haul": 251,
+    "pond": 218,
+    "fork": 98,
+    "glade": 228,
+    "hills": 167,
+    "mire": 113,
+    "wash": 114
+  },
+  "levels": [
+    1038,
+    1328,
+    1305,
+    329
+  ],
+  "extreme": 329,
+  "streak": 3,
+  "warnings": {}
+}

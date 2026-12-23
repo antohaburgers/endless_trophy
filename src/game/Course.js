@@ -1,3 +1,19 @@
+import { makeChunkPlan } from './WorldGenerator.js';
+export const wildStations = [
+  ['Зелёное болото', 'bog', { variant: 3 }],
+  ['Вязкая грязь', 'deep'],
+  ['Лесовозная колея', 'haul', { rough: false }],
+  ['Лужа с ямой', 'pond', { variant: 4 }],
+  ['Лесные ворота', 'narrow', { width: 1.91 }],
+  ['Высокая трава', 'field'],
+  ['Брод · 0,4 м/с', 'river', { flow: 0.4 }],
+  ['Брод · 2,8 м/с', 'river', { flow: 2.8 }],
+  ['Чистый подъём', 'climb'],
+  ['Каменистый подъём', 'crag'],
+  ['Подъём в грязи', 'mire'],
+  ['Косогор · 24°', 'bank', { camber: 24 }],
+  ['Диагональная промоина', 'scour'],
+];
 // Only applied to the central yard chunk. Keep the ends and both neighbours intact.
 export const stations = [
   'Бревно',
@@ -27,9 +43,26 @@ export const stations = [
   'Разгон и торможение',
   'Тесный разворот',
   'Малый газ и блокировки',
+  ...wildStations.map((row) => row[0]),
 ];
 export function course(id) {
   return (plan) => {
+    if (id >= 27) {
+      const [label, type, settings] = wildStations[id - 27];
+      const next = makeChunkPlan(plan.seed, plan.index, {
+        type,
+        straight: true,
+        difficulty: 2,
+        grade: 31,
+        direction: 1,
+        span: 14,
+        depth: 0.8,
+        soft: false,
+        ...settings,
+      });
+      Object.assign(plan, next, { label });
+      return;
+    }
     const old = plan.heightAt;
     const sat = (x) => Math.min(1, Math.max(0, x));
     const blend = (z) => sat((29 - Math.abs(z)) / 6);
@@ -44,8 +77,9 @@ export function course(id) {
         for (const z of [8, 4, 0]) plan.rocks.push({ x, z, radius: 0.82, sunk: 0 });
     if (id === 20) plan.pools.push({ x: 0, z: 0, y: -0.04, rx: 9, rz: 8 });
     plan.trees = plan.trees.filter((t) => Math.abs(t.x) > 7);
-    for(const z of [-17,-7,7,23])for(const x of [-5,5])plan.trees.push({x,z,radius:.28,height:7});
-    if(id===24)plan.trees.push({x:9,z:14,radius:.28,height:7})
+    for (const z of [-17, -7, 7, 23])
+      for (const x of [-5, 5]) plan.trees.push({ x, z, radius: 0.28, height: 7 });
+    if (id === 24) plan.trees.push({ x: 9, z: 14, radius: 0.28, height: 7 });
     plan.logs = (id === 0 ? [0.14] : id === 1 ? [0.08, 0.13, 0.18] : []).map((r, k) => ({
       r,
       x: 0,

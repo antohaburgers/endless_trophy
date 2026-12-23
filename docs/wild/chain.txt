@@ -1,0 +1,3 @@
+jimny [ 'scour', 'haul', 'river' ] 149.598 1.245 0.825
+lc [ 'scour', 'haul', 'river' ] 149.54 1.068 0.912
+hilux [ 'scour', 'haul', 'river' ] 139.636 -0.245 1

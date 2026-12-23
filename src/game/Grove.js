@@ -14,7 +14,7 @@ export function terrainColor(plan, x, z, h, n) {
     bank = riverZ !== null && Math.abs(z - riverZ) < plan.span / 2 + 1;
   color.set(moss > 0.3 ? 0x94ae4e : 0x84a449);
   if (Math.abs(x) > 8) color.lerp(new T.Color(0x456c42), Math.min(1, (Math.abs(x) - 8) / 4));
-  if (d < (type==="field"?.76:w) + 0.2 * wave) {
+  if (d < (type === 'field' ? 0.76 : w) + 0.2 * wave) {
     color.set(d > w - 0.31 ? 0xb19a54 : 0xd6a46b);
     color.lerp(new T.Color(0x985c36), 0.75 * Math.max(0, 1 - Math.abs(d - 0.8) / 0.48));
     if (d < 0.32 && moss > 0.3) color.set(0xc5ae66);
@@ -26,8 +26,9 @@ export function terrainColor(plan, x, z, h, n) {
   )
     color.set(d > 1.93 ? 0x948874 : 0xc7ac89);
   if (wet) color.set(Math.abs(d - 0.8) < 0.32 ? 0x573c31 : 0x886044);
-  if(type==='bog'&&d<5.6&&Math.abs(z)<14)color.set(wet?(moss>0?0x46472b:0x655b36):0x7d9839);
-  if(type==='haul'&&wet)color.set(d>.55&&d<1.31?0x442f25:0x835131);
+  if (type === 'bog' && d < 5.6 && Math.abs(z) < 14)
+    color.set(wet ? (moss > 0 ? 0x46472b : 0x655b36) : 0x7d9839);
+  if (type === 'haul' && wet) color.set(d > 0.55 && d < 1.31 ? 0x442f25 : 0x835131);
   if (type === 'wash' && d < 2.5) {
     const a = n.dx * (0.6 + 0.26 * Math.sin(plan.phase));
     color.multiplyScalar(
@@ -131,26 +132,29 @@ export function decorate(group, plan) {
       put('r', j % 2 ? 0x868477 : 0x666e64, x, H(x, z), z, 1.14, 1.24 + rand(), 1.58, 0.12);
     }
   }
-  if(type==='bog'){
-    const a=plan.pools[0];
-    for(let i=0;i<380;i++){
-      const angle=rand()*6.283, r=rand()**.36;
-      const x=a.x+r*a.rx*Math.sin(angle), z=a.z+r*a.rz*Math.cos(angle), y=H(x,z);
-      if(r>.8 || y>a.y){
-        const h=.55+rand()*.78;
-        put('g',i%2?0x65772c:0x889533,x,y+h*.45,z,.074,h,.058,0,.17);
-        if(i%4===0)put('t',0x66371c,x,y+h*.93,z,.034,.22,.034);
-      }else if(Math.sin(x+z)>.12)
-        put('b',i%2?0x93af39:0xacc94a,x,a.y+.018,z,.19,.018,.13);
+  if (type === 'bog') {
+    const a = plan.pools[0];
+    for (let i = 0; i < 380; i++) {
+      const angle = rand() * 6.283,
+        r = rand() ** 0.36;
+      const x = a.x + r * a.rx * Math.sin(angle),
+        z = a.z + r * a.rz * Math.cos(angle),
+        y = H(x, z);
+      if (r > 0.8 || y > a.y) {
+        const h = 0.55 + rand() * 0.78;
+        put('g', i % 2 ? 0x65772c : 0x889533, x, y + h * 0.45, z, 0.074, h, 0.058, 0, 0.17);
+        if (i % 4 === 0) put('t', 0x66371c, x, y + h * 0.93, z, 0.034, 0.22, 0.034);
+      } else if (Math.sin(x + z) > 0.12)
+        put('b', i % 2 ? 0x93af39 : 0xacc94a, x, a.y + 0.018, z, 0.19, 0.018, 0.13);
     }
   }
-  for (let i = 0; i < (type==='field'?1550:480); i++) {
+  for (let i = 0; i < (type === 'field' ? 1550 : 480); i++) {
     const x = rand() * 40 - 20,
       z = rand() * 59.8 - 29.9,
       y = H(x, z);
     const d = plan.near(x, z).d;
     if (riverZ !== null && Math.abs(z - riverZ) < plan.span / 2 + 1) continue;
-    if (d < (type==='field'?.78:2.2) || i % 6 === 0) {
+    if (d < (type === 'field' ? 0.78 : 2.2) || i % 6 === 0) {
       const a = (0.025 + rand() * 0.099) * (type === 'rocky' ? 1.7 : 1);
       put('r', i % 3 ? 0x9f815d : 0xf0cb92, x, y + 0.01, z, a, a * 0.42, a * 0.76);
     } else if (i % 4 === 0) {
@@ -164,7 +168,7 @@ export function decorate(group, plan) {
       for (let j = -2; j <= 2; j++) {
         const xx = x + 0.085 * j,
           zz = z + rand() * 0.25,
-          h = type==='field'?.2+rand()*.78:.13+rand()*.28;
+          h = type === 'field' ? 0.2 + rand() * 0.78 : 0.13 + rand() * 0.28;
         put('g', j % 2 ? 0x618627 : 0xa4bd3a, xx, H(xx, zz) + h * 0.36, zz, 0.066, h, 0.049, 0, -0.22 * j, 0);
         if (i % 7 === 0)
           put('r', i % 3 ? 0xffdc63 : 0xfff6d6, xx, H(xx, zz) + h * 0.84, zz, 0.066, 0.055, 0.07);
@@ -232,13 +236,34 @@ export function decorate(group, plan) {
       m.setMatrixAt(i, matrix);
       m.setColorAt(i, color.set(c));
     });
+    if (k === 'f') {
+      group.userData.foam = m;
+      m.frustumCulled = false;
+      m.material = mat.clone();
+      const time = (m.material.userData.time = { value: 0 });
+      m.material.onBeforeCompile = (shader) => {
+        shader.uniforms.seconds = time;
+        shader.uniforms.stream = { value: plan.flow ?? 1.5 };
+        shader.vertexShader =
+          'uniform float seconds,stream;\n' +
+          shader.vertexShader.replace(
+            '#include <project_vertex>',
+            `
+          #include <project_vertex>
+          float sx=instanceMatrix[3].x;
+          float shift=mod(sx+21.+stream*seconds,42.)-21.-sx;
+          mvPosition.xyz+=mat3(modelViewMatrix)*vec3(shift,0.,0.);
+          gl_Position=projectionMatrix*mvPosition;`,
+          );
+      };
+    }
     if (k === 'g') {
       group.userData.grass = m;
       m.material = mat.clone();
-      const car = group.userData.car={value:new T.Vector3()};
+      const car = (group.userData.car = { value: new T.Vector3() });
       m.material.onBeforeCompile = (shader) => {
-        shader.uniforms.car=car;
-        shader.vertexShader='uniform vec3 car;\n'+shader.vertexShader;
+        shader.uniforms.car = car;
+        shader.vertexShader = 'uniform vec3 car;\n' + shader.vertexShader;
         shader.vertexShader = shader.vertexShader.replace(
           '#include <begin_vertex>',
           `

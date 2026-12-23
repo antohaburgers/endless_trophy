@@ -9,12 +9,19 @@ export function trail(root) {
   function pool(count) {
     const mesh = new T.InstancedMesh(geometry, material, count),
       hidden = new T.Matrix4().makeScale(0, 0, 0),
-      particles = Array.from({ length: count }, () => ({ life: 0, max: 1, size: 0.04, p: new T.Vector3(), v: new T.Vector3() }));
+      particles = Array.from({ length: count }, () => ({
+        life: 0,
+        max: 1,
+        size: 0.04,
+        p: new T.Vector3(),
+        v: new T.Vector3(),
+      }));
     mesh.frustumCulled = false;
     for (let i = 0; i < count; i++) mesh.setMatrixAt(i, hidden);
     root.add(mesh);
     return { mesh, particles, next: 0 };
   }
+  const wakes = pool(44);
   const droplets = pool(144),
     clods = pool(48),
     fans = pool(64),
@@ -41,7 +48,7 @@ export function trail(root) {
         continue;
       }
       p.life -= dt;
-      p.v.y -= 9.2 * dt;
+      if (poolRef !== wakes) p.v.y -= 9.2 * dt;
       p.p.addScaledVector(p.v, dt);
       if (p.p.y < p.floor) {
         p.p.y = p.floor;
@@ -50,34 +57,52 @@ export function trail(root) {
       }
       dummy.position.copy(p.p);
       const scale = p.size * Math.min(1, p.life / (p.max * 0.25));
-      dummy.scale.set(scale * 1.15, scale, scale * 0.9);
+      if (poolRef === wakes) dummy.scale.set(scale * (2 - p.life / p.max), 0.012, scale * 0.54);
+      else dummy.scale.set(scale * 1.15, scale, scale * 0.9);
       dummy.rotation.set(0, Math.atan2(p.v.x, p.v.z), Math.atan2(p.v.x, Math.max(0.1, p.v.y)));
+      if (poolRef === wakes) dummy.rotation.set(0, p.v.x * 0.35, 0);
       dummy.updateMatrix();
       poolRef.mesh.setMatrixAt(i, dummy.matrix);
     }
     poolRef.mesh.instanceMatrix.needsUpdate = true;
     if (poolRef.mesh.instanceColor) poolRef.mesh.instanceColor.needsUpdate = true;
   }
-  const update = (vehicle, dt, shift) => {
-    if (shift) for (const poolRef of [droplets, clods, fans])
-      for (const p of poolRef.particles) if (p.life > 0) p.p.z += shift;
+  const update = (vehicle, dt, shift, full = true) => {
+    if (shift)
+      for (const poolRef of [droplets, clods, fans, wakes])
+        for (const p of poolRef.particles) if (p.life > 0) p.p.z += shift;
     clock += dt;
-    if (clock >= 0.045) {
+    if (clock >= (full ? 0.045 : 0.115)) {
       clock %= 0.045;
       for (const w of vehicle.wheels) {
         if (!w.contact) continue;
         if (w.surf?.name === 'Water') {
           const waterSpeed = Math.abs(vehicle.speed);
+          if (full && vehicle.waterY != null && waterSpeed > 0.55 && w.i >= 2) {
+            origin.copy(w.P);
+            origin.y = vehicle.waterY + 0.028;
+            velocity.set(vehicle.flow || 0, 0, 0).addScaledVector(w.spinAxis, w.i % 2 ? 0.24 : -0.24);
+            emit(wakes, origin, velocity, 0.19, 0.88, vehicle.flow ? 0xa9dace : 0xab8357);
+          }
           if (waterSpeed > 0.6 && Math.random() < Math.min(0.7, waterSpeed * 0.055)) {
             origin.copy(w.P).addScaledVector(w.n, 0.04);
-            velocity.copy(vehicle.fwd).multiplyScalar(-Math.sign(vehicle.speed) * (0.25 + Math.random() * 0.45))
+            velocity
+              .copy(vehicle.fwd)
+              .multiplyScalar(-Math.sign(vehicle.speed) * (0.25 + Math.random() * 0.45))
               .addScaledVector(w.spinAxis, (Math.random() - 0.5) * 0.8);
-            origin.y=vehicle.waterY??origin.y;
-            velocity.x+=vehicle.flow||0;
+            origin.y = vehicle.waterY ?? origin.y;
+            velocity.x += vehicle.flow || 0;
             velocity.y = 0.55 + Math.random() * 1.05;
-            emit(droplets, origin, velocity, 0.026 + Math.random() * 0.02, 0.25 + Math.random() * 0.12, vehicle.flow?0xb9eee2:0xb89564);
+            emit(
+              droplets,
+              origin,
+              velocity,
+              0.026 + Math.random() * 0.02,
+              0.25 + Math.random() * 0.12,
+              vehicle.flow ? 0xb9eee2 : 0xb89564,
+            );
           }
-          if(!w.surf.mud)continue;
+          if (!w.surf.mud) continue;
         }
         if (!w.surf?.mud || !(w.wetness > 0)) continue;
         const spin = vehicle.drivetrain.w[w.i + 2],
@@ -92,24 +117,46 @@ export function trail(root) {
         const count = 1 + Math.round((3 + depth * 2) * intensity);
         for (let j = 0; j < count; j++) {
           const lateral = (Math.random() - 0.5) * 4.2;
-          velocity.copy(vehicle.fwd).multiplyScalar(-direction * (0.8 + Math.random() * 2.4))
-            .addScaledVector(w.spinAxis, lateral).addScaledVector(w.n, 1.0 + Math.random() * (1.5 + 2.7 * intensity));
-          emit(droplets, origin, velocity, 0.018 + Math.random() * 0.022, 0.24 + Math.random() * 0.2, 0x78583c);
+          velocity
+            .copy(vehicle.fwd)
+            .multiplyScalar(-direction * (0.8 + Math.random() * 2.4))
+            .addScaledVector(w.spinAxis, lateral)
+            .addScaledVector(w.n, 1.0 + Math.random() * (1.5 + 2.7 * intensity));
+          emit(
+            droplets,
+            origin,
+            velocity,
+            0.018 + Math.random() * 0.022,
+            0.24 + Math.random() * 0.2,
+            0x78583c,
+          );
           if (j % 2 === 0 && intensity > 0.16) {
-            velocity.copy(vehicle.fwd).multiplyScalar(-direction * (0.8 + Math.random() * 2.1))
-              .addScaledVector(w.spinAxis, lateral * 0.75).addScaledVector(w.n, 1.5 + Math.random() * 2.8);
-            emit(clods, origin, velocity, 0.055 + Math.random() * 0.055, 0.42 + Math.random() * 0.3,
-              Math.random() < 0.5 ? 0x493326 : 0x735039);
+            velocity
+              .copy(vehicle.fwd)
+              .multiplyScalar(-direction * (0.8 + Math.random() * 2.1))
+              .addScaledVector(w.spinAxis, lateral * 0.75)
+              .addScaledVector(w.n, 1.5 + Math.random() * 2.8);
+            emit(
+              clods,
+              origin,
+              velocity,
+              0.055 + Math.random() * 0.055,
+              0.42 + Math.random() * 0.3,
+              Math.random() < 0.5 ? 0x493326 : 0x735039,
+            );
           }
         }
         if (intensity > 0.22) {
-          velocity.copy(vehicle.fwd).multiplyScalar(-direction * (1.5 + intensity * 3.2))
+          velocity
+            .copy(vehicle.fwd)
+            .multiplyScalar(-direction * (1.5 + intensity * 3.2))
             .addScaledVector(w.spinAxis, (Math.random() - 0.5) * 2)
             .addScaledVector(w.n, 0.75 + intensity * 1.5);
           emit(fans, origin, velocity, 0.06 + intensity * 0.045, 0.32 + intensity * 0.18, 0x62452f);
         }
       }
     }
+    render(wakes, dt);
     render(droplets, dt);
     render(clods, dt);
     render(fans, dt);

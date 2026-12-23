@@ -10,6 +10,7 @@ import { skyDome } from './game/Backdrop.js';
 import { deform } from './game/Soil.js';
 import { course, stations } from './game/Course.js';
 let station = null;
+const scenery = {plants:true,foam:true,particles:true,distant:true};
 import { radio } from './game/Radio.js';
 let resumeMusic;
 import * as THREE from 'three';
@@ -992,7 +993,7 @@ function startWorld(mode, saved = null) {
         }
       : null;
   journey = {
-    legacyBlock: saved?.generator===4?Math.floor((distance+30)/1200):saved?.legacyBlock??null,
+    legacyCenter: saved?.generator===4?Math.floor((distance+30)/60):saved?.legacyCenter??null,
     seed,
     distance,
     progress: Math.max(0, resuming ? saved.progress || distance : distance),
@@ -1020,9 +1021,13 @@ function startWorld(mode, saved = null) {
       seed,
       originIndex,
       history: resuming ? saved.soil || [] : [],
-      travel: mode==="journey", legacyBlock: journey.legacyBlock,
+      travel: mode==="journey", legacyCenter: journey.legacyCenter,
       course: station === null ? null : course(station),
     });
+    chunkManager.beforeUnload=chunk=>{
+      const rope=recovery?.rope;
+      if(rope?.anchor&&Math.abs(rope.anchor.z-chunk.centerZ)<=30)rope.detach();
+    };
     chunkManager.update(distance);
     const globalChunk = Math.floor((distance + 30) / WORLD_CONFIG.chunkLength),
       plan = chunkManager.chunks.get(globalChunk).plan;
@@ -1098,7 +1103,7 @@ function saveProgress(force = false) {
   if (!force && Math.abs(distance - (journey.lastSavedDistance ?? -1e9)) < 1.5) return;
   journey.lastSavedDistance = distance;
   saveManager.save({
-    generator: 8, legacyBlock: journey.legacyBlock,
+    generator: 8, legacyCenter: journey.legacyCenter,
     soil: chunkManager.snapshot(),
     config,
     stats: journey.stats,
@@ -1392,13 +1397,24 @@ function bindUI() {
       localStorage.setItem('et-quality', value);
     } catch {}
   };
+  for(const [id,title] of Object.entries({plants:'Растительность',foam:'Эффекты воды',particles:'Брызги и грязь',distant:'Дальний план'})){
+    const label=document.createElement('label'), el=document.createElement('select');
+    label.textContent=title;
+    el.add(new Option('Полные','1'));
+    el.add(new Option('Лёгкие','0'));
+    el.value=localStorage.getItem('et-detail-'+id)??'1';
+    scenery[id]=el.value==='1';
+    el.onchange=()=>{scenery[id]=el.value==='1';localStorage.setItem('et-detail-'+id,el.value)};
+    label.append(el);
+    $('#quality').parentElement.after(label);
+  }
   const quality = $('#quality');
   quality.value = localStorage.getItem('et-quality') || 'auto';
   setQuality(quality.value);
   quality.addEventListener('change', () => setQuality(quality.value));
 }
 async function main() {
-  $('#versionLabel').textContent = 'v0.7.1 · ' + APP_VERSION.slice(0, 9);
+  $('#versionLabel').textContent = 'v0.8 · ' + APP_VERSION.slice(0, 9);
   try {
     const lastKit = JSON.parse(localStorage.getItem('et-kit') || '{}');
     config = kit(lastKit.id, lastKit);
@@ -1496,7 +1512,7 @@ function frame(now) {
   updateCarVisuals(acc / H);
   if (!paused) {
     audio.update();
-    spray(vehicle, dt, 0);
+    spray(vehicle, dt, 0, scenery.particles);
     collect(vehicle, dt);
   }
   if (chunkManager) {
@@ -1596,6 +1612,21 @@ function frame(now) {
       };
     }
     const water = chunkManager.colors.water;
+    for(const material of [chunkManager.colors.peat,chunkManager.colors.silt]){
+      if(!material.userData.clock){
+        const clock=material.userData.clock={value:0};
+        material.onBeforeCompile=shader=>{
+          shader.uniforms.clock=clock;
+          shader.vertexShader='varying vec2 lake;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+            '#include <begin_vertex>\n lake=position.xy;');
+          shader.fragmentShader='varying vec2 lake;uniform float clock;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+            float ripple=sin(lake.y*93.+clock*2.+sin(lake.x*23.))*cos(lake.x*41.-clock);
+            outgoingLight+=vec3(.11,.12,.08)*smoothstep(.76,1.,ripple);
+            #include <opaque_fragment>`);
+        };
+      }
+      if(!paused&&scenery.foam)material.userData.clock.value+=dt;
+    }
     if (!water.userData.time) {
       water.userData.time = { value: 0 };
       water.onBeforeCompile = (shader) => {
@@ -1625,10 +1656,19 @@ function frame(now) {
     for (const { group, centerZ, plan } of chunkManager.chunks.values()) {
       const dz = centerZ - vehicle.pos.z;
       group.visible = Math.abs(dz - (classic ? camera.position.z - vehicle.pos.z : 0)) < 78;
-      group.userData.edge.visible = classic;
+      group.userData.edge.visible = classic && scenery.distant;
+      const foam=group.userData.foam;
+      if(foam){
+        foam.visible=scenery.foam&&Math.abs(dz)<48;
+        if(foam.visible&&!paused)foam.material.userData.time.value+=dt;
+      }
       group.userData.car?.value.copy(vehicle.pos);
       if (group.userData.grass)
-        group.userData.grass.visible = !classic || Math.abs(centerZ - camera.position.z) < 55;
+        {
+        const grass=group.userData.grass;
+        grass.visible=Math.abs(centerZ-camera.position.z)<(scenery.plants?59:36);
+        grass.count=Math.floor(grass.instanceMatrix.count*(scenery.plants?1:.4));
+      }
       if (!group.visible) continue;
     }
   const r0 = performance.now();

@@ -1,3 +1,4 @@
+import { climate } from './Biomes.js';
 import { Soil } from './Soil.js';
 import * as THREE from 'three';
 import { SURFACES } from '../vehicle/tire.js';
@@ -5,9 +6,9 @@ import { makeChunkPlan, WORLD_CONFIG } from './WorldGenerator.js';
 
 import { decorate, terrainColor } from './Grove.js';
 const DUMMY = new THREE.Object3D();
-const damp={...SURFACES.grass,mu:.43,crr:.052};
-const submerged = {...SURFACES.rock,name:'Water',mu:.46,crr:.038};
-const peat = {...SURFACES.mud,name:'Water'};
+const damp = { ...SURFACES.grass, mu: 0.43, crr: 0.052 };
+const submerged = { ...SURFACES.rock, name: 'Water', mu: 0.46, crr: 0.038 };
+const peat = { ...SURFACES.mud, name: 'Water' };
 export class ChunkManager {
   constructor({
     THREE: Three = THREE,
@@ -17,10 +18,12 @@ export class ChunkManager {
     seed = 1,
     originIndex = 0,
     history = [],
-    course = null, travel = false, legacyBlock = null,
+    course = null,
+    travel = false,
+    legacyCenter = null,
     onSurfaceCount = null,
   }) {
-    Object.assign(this,{course,travel,legacyBlock});
+    Object.assign(this, { course, travel, legacyCenter });
     this.history = new Map(history);
     this.THREE = Three;
     this.RAPIER = RAPIER;
@@ -44,8 +47,20 @@ export class ChunkManager {
         depthWrite: false,
       }),
       rock: new THREE.MeshStandardMaterial({ flatShading: true, color: 0x887e71, roughness: 1 }),
-      peat:new THREE.MeshStandardMaterial({color:0x668241,roughness:.36,transparent:true,opacity:.91}),
-      silt:new THREE.MeshStandardMaterial({color:0x896348,roughness:.3,transparent:true,opacity:.9}),
+      peat: new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        color: 0x668241,
+        roughness: 0.36,
+        transparent: true,
+        opacity: 0.91,
+      }),
+      silt: new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        color: 0x896348,
+        roughness: 0.3,
+        transparent: true,
+        opacity: 0.9,
+      }),
       pool: new THREE.MeshStandardMaterial({
         color: 0x658c83,
         roughness: 0.23,
@@ -88,7 +103,13 @@ export class ChunkManager {
   }
 
   *bake(index) {
-    const plan = makeChunkPlan(this.seed, index,{travel:this.travel && this.legacyBlock!==Math.floor(index/20)});
+    // Preserve the saved neighbourhood and never split an elevated pass.
+    const slot = ((index % 20) + 20) % 20;
+    const pass = slot >= 7 && slot <= 9;
+    const legacy =
+      this.legacyCenter !== null &&
+      Math.abs((pass ? index - slot + 8 : index) - this.legacyCenter) <= (pass ? 3 : 2);
+    const plan = makeChunkPlan(this.seed, index, { travel: this.travel && !legacy });
     if (this.course && index === 3) this.course(plan);
     const nx = WORLD_CONFIG.gridX,
       nz = WORLD_CONFIG.gridZ;
@@ -109,10 +130,10 @@ export class ChunkManager {
         vertices[i * 3 + 1] = h;
         vertices[i * 3 + 2] = z;
         const surface = plan.surface(x, z, h, n);
-        samples[i] = surface==='damp'?damp:SURFACES[surface];
-        const soft=(plan.spec&&plan.muddy(x,z,n))||surface==='mud'||(surface==='water'&&plan.soilAt&&plan.muddy(x,z,n));
-        if(soft)samples[i]=SURFACES.mud;
-        if(surface==='water'&&plan.spec)samples[i]=soft?peat:submerged;
+        samples[i] = surface === 'damp' ? damp : SURFACES[surface];
+        const soft = surface === 'mud' || (surface === 'water' && plan.spec && plan.muddy(x, z, n));
+        if (soft) samples[i] = SURFACES.mud;
+        if (surface === 'water' && plan.spec) samples[i] = soft ? peat : submerged;
         wet[i] = +!!soft;
         terrainColor(plan, x, z, h, n).toArray(colors, i * 3);
       }
@@ -227,9 +248,18 @@ export class ChunkManager {
       this.colliderSurface.set(col.handle, SURFACES.wood);
     }
     for (const pool of plan.pools) {
-      const disk = new T.Mesh(new T.CircleGeometry(1, 24), pool.peat?this.colors.peat:pool.depth?this.colors.silt:this.colors.pool);
+      const disk = new T.Mesh(
+        new T.CircleGeometry(1, 24),
+        pool.peat ? this.colors.peat : pool.depth ? this.colors.silt : this.colors.pool,
+      );
+      if (pool.depth) {
+        const g = disk.geometry;
+        const tint = new Float32Array(g.attributes.position.count * 3).fill(1);
+        tint.fill(1 - Math.min(0.48, pool.depth * 0.68), 0, 3);
+        g.setAttribute('color', new T.BufferAttribute(tint, 3));
+      }
       disk.rotation.x = -Math.PI / 2;
-      disk.scale.set(pool.rx * (pool.depth?1:.81), pool.rz * (pool.depth?1:.81), 1);
+      disk.scale.set(pool.rx * (pool.depth ? 1 : 0.81), pool.rz * (pool.depth ? 1 : 0.81), 1);
       disk.position.set(pool.x, pool.y, pool.z);
       group.add(disk);
     }
@@ -246,7 +276,10 @@ export class ChunkManager {
           .lerp(new T.Color(0x4ec4b2), Math.min(1, Math.max(0, (bed + 1.06) * 0.96)))
           .toArray(tones, j * 3);
       }
-      water.geometry.setAttribute('flow',new T.BufferAttribute(new Float32Array(pos.count).fill(plan.flow??1.5),1));
+      water.geometry.setAttribute(
+        'flow',
+        new T.BufferAttribute(new Float32Array(pos.count).fill(plan.flow ?? 1.5), 1),
+      );
       water.geometry.setAttribute('color', new T.BufferAttribute(tones, 3));
       water.rotation.x = -Math.PI / 2;
       water.position.set(0, 0.34, plan.riverZ);
@@ -271,6 +304,8 @@ export class ChunkManager {
       .map(([i, cells]) => [i, [...cells].slice(-6000)]);
   }
   remove(index, chunk) {
+    this.beforeUnload?.(chunk);
+    chunk.group.userData.foam?.material.dispose();
     if (chunk.soil.cells.size) {
       this.history.delete(index);
       this.history.set(index, [...chunk.soil.cells].slice(-6000));
@@ -279,8 +314,8 @@ export class ChunkManager {
     this.root.remove(chunk.group);
     chunk.group.userData.mat.dispose();
     chunk.group.userData.grass?.material.dispose();
-    chunk.group.userData.treeMat.dispose()
-    chunk.group.userData.edge.material.dispose()
+    chunk.group.userData.treeMat.dispose();
+    chunk.group.userData.edge.material.dispose();
     chunk.group.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
       if (o.geometry && ![this.rockGeo].includes(o.geometry)) o.geometry.dispose();
@@ -303,9 +338,20 @@ export class ChunkManager {
     const { plan, centerZ } = found,
       z = point.z - centerZ,
       x = point.x;
-    return (
-      found.samples[Math.round((x + 25) * 2) * WORLD_CONFIG.gridZ + Math.round((30 - z) * 2)] || SURFACES.dirt
-    );
+    const sample =
+      found.samples[Math.round((x + 25) * 2) * WORLD_CONFIG.gridZ + Math.round((30 - z) * 2)] ||
+      SURFACES.dirt;
+    // Hot weather edits can swap coefficients without rebuilding the mesh.
+    const override = climate.materials[plan.type];
+    if (!override) return sample;
+    const grip = override.grip ?? 1,
+      resistance = override.resistance ?? 1;
+    const cache = (found.adjusted ??= new Map());
+    const old = cache.get(sample);
+    if (old?.grip === grip && old.resistance === resistance) return old;
+    const adjusted = { ...sample, grip, resistance, mu: sample.mu * grip, crr: sample.crr * resistance };
+    cache.set(sample, adjusted);
+    return adjusted;
   }
 
   rebase(newOrigin) {

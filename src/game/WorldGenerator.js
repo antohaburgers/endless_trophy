@@ -1,5 +1,5 @@
-import {describe, labels, segment} from './Biomes.js';
-import {wild} from './Wild.js';
+import { describe, labels, segment } from './Biomes.js';
+import { wild } from './Wild.js';
 import { makeSimplex2D, mulberry32, smoothstep } from '../world/noise.js';
 
 export const WORLD_CONFIG = Object.freeze({
@@ -70,7 +70,7 @@ const names = {
   forest: 'Хвойная тропа',
   wash: 'Промоины',
   logs: 'Бурелом',
-  mud: 'Болото',
+  mud: 'Грязевая дорога',
   glade: 'Поляна',
   rocky: 'Каменный сад',
   river: 'Большая река',
@@ -154,7 +154,7 @@ function hairpins(sign) {
   return { nearest, line };
 }
 export function makeChunkPlan(seed, index, options = {}) {
-  if(options.travel)options=segment(seed,index,unitHash);
+  if (options.travel) options = segment(seed, index, unitHash);
   const slot = mod(index, 20),
     rnd = mulberry32(hash(seed, index, 91)),
     type = options.type ?? rhythm[slot],
@@ -163,10 +163,12 @@ export function makeChunkPlan(seed, index, options = {}) {
     bend = type === 'jump' ? 0 : (rnd() * 2 - 1) * 3.6,
     phase = rnd() * 6.28;
   const snake = type === 'snake' ? hairpins(sign) : null;
-  const crossing=type==='river'&&options.type;
-  const flow=options.flow??(sign*([.2,.6,1.2,2][difficulty]+unitHash(seed,index,83)*[.4,.6,.8,1][difficulty]));
-  const riverZ = options.straight&&crossing?0:type === 'river' ? (rnd() - 0.5) * 3 : null,
-    span = riverZ === null ? 0 : options.span??(10+randInt(15));
+  const crossing = type === 'river' && options.type;
+  const flow =
+    options.flow ??
+    sign * ([0.2, 0.6, 1.2, 2][difficulty] + unitHash(seed, index, 83) * [0.4, 0.6, 0.8, 1][difficulty]);
+  const riverZ = options.straight && crossing ? 0 : type === 'river' ? (rnd() - 0.5) * 3 : null,
+    span = riverZ === null ? 0 : (options.span ?? 10 + randInt(15));
   function randInt(max) {
     return Math.floor(rnd() * (max + 1));
   }
@@ -181,7 +183,7 @@ export function makeChunkPlan(seed, index, options = {}) {
   const env = (z) => S(28, 8, Math.abs(z));
   function routeAtZ(z, b = 0) {
     if (snake) return snake.line.reduce((a, p) => (Math.abs(z - p.z) < Math.abs(z - a.z) ? p : a)).x;
-    if(options.straight) return (offsets[b]||0)*env(z);
+    if (options.straight) return (offsets[b] || 0) * env(z);
     const base = primaryX(seed, index, bend, z);
     return base + (type === 'ledge' ? sign * 9 : offsets[b] || 0) * env(z);
   }
@@ -244,13 +246,18 @@ export function makeChunkPlan(seed, index, options = {}) {
       f = 1.12 * clamp((s - 19) / 7, 0, 1) ** 1.38 * (1 - S(26, 30, s)) + 0.27 * bell((s - 31) / 5);
     } else if (type === 'river') {
       const edge = Math.abs(z - riverZ) - span / 2;
-      const depth = crossing ? [options.depth??(.46+.14*difficulty),.33,.55][b]+.08*Math.sin(z*1.3+x)+
-        (b?0:.28*bell((z-riverZ+span/2-2+.32*dx)/1.4)) :
-        [0.33, 0.71, 0.5][b] + 0.09 * Math.sin(x * 2 + s) * Math.sin(s * 2) + 0.06 * Math.cos(x * 4);
+      const depth = crossing
+        ? [options.depth ?? 0.46 + 0.14 * difficulty, 0.33, 0.55][b] +
+          0.08 * Math.sin(z * 1.3 + x) +
+          (b ? 0 : 0.28 * bell((z - riverZ + span / 2 - 2 + 0.32 * dx) / 1.4))
+        : [0.33, 0.71, 0.5][b] + 0.09 * Math.sin(x * 2 + s) * Math.sin(s * 2) + 0.06 * Math.cos(x * 4);
       const bed = 0.34 - depth - 0.64 * S(1.9, 5, d) + 0.075 * Math.cos(x * 2.1 + z * 2);
-      h += (bed - h) * S(crossing?(b===1?5:z<riverZ?1.45:3.7):b ? 2.7 : 4.5, -1.3, edge) * S(24, 20, Math.abs(x));
+      h +=
+        (bed - h) *
+        S(crossing ? (b === 1 ? 5 : z < riverZ ? 1.45 : 3.7) : b ? 2.7 : 4.5, -1.3, edge) *
+        S(24, 20, Math.abs(x));
       f *= S(1, 6, edge);
-      if(crossing&&z<riverZ&&b!==1)f+=.18*bell((edge-1.6+.38*dx)/.58);
+      if (crossing && z < riverZ && b !== 1) f += 0.18 * bell((edge - 1.6 + 0.38 * dx) / 0.58);
     } else if (type === 'stairs') {
       for (let j = 0; j < 13; j++)
         f += (b ? 0.16 : 0.24) * S(12 + 1.65 * j, 12 + 1.65 * j + (b ? 1.52 : 0.52), s + 0.23 * dx);
@@ -260,9 +267,7 @@ export function makeChunkPlan(seed, index, options = {}) {
     }
     if (type === 'mud' || (type === 'fork' && b === 1)) {
       // Mud starts as irregular wet ground; tyre-shaped ruts belong to Soil.
-      f +=
-        S(21, 13, Math.abs(z)) *
-        (0.11 * Math.sin(z * 0.87 + x) * 0.6 - 0.12 * bell(z / 12));
+      f += S(21, 13, Math.abs(z)) * (0.11 * Math.sin(z * 0.87 + x) * 0.6 - 0.12 * bell(z / 12));
     }
     if (type === 'wash' || type === 'logs') {
       const skew = dx * (0.6 + 0.26 * Math.sin(phase));
@@ -366,20 +371,26 @@ export function makeChunkPlan(seed, index, options = {}) {
     muddy,
     surface,
   };
-  if(crossing){
-    const soft=options.soft??(difficulty>=2);
-    plan.spec={type,flow,soft};
-    plan.flow=flow;
-    plan.muddy=(x,z,n=near(x,z))=>soft && n.b===0 && n.d<2.6 && Math.abs(z-riverZ)<span/2+3;
-    plan.soilAt=()=>({depth:.16,moisture:1,bearing:1,grip:1});
-    plan.limit=()=>.16;
-    for(const z of [riverZ-span/2-4,riverZ+span/2+4])
-      trees.push({x:routeAtZ(z)+3.3,z,radius:.28,height:7});
-    for(const side of [-1,1])rocks.push({x:routeAtZ(riverZ)+side*4.6,z:riverZ,radius:1.55,sunk:.03});
+  if (type === 'river' && !crossing) {
+    plan.spec = { type, flow };
+    plan.flow = flow;
   }
-  if(labels[type] && type!=='river'){
-    const spec={...describe(type,difficulty,mulberry32(hash(seed,index,214))),...options};
-    return wild(plan,spec,options.straight);
+  if (crossing) {
+    const soft = options.soft ?? difficulty >= 2;
+    plan.spec = { type, flow, soft };
+    plan.flow = flow;
+    plan.muddy = (x, z, n = near(x, z)) =>
+      soft && n.b === 0 && n.d < 2.6 && Math.abs(z - riverZ) < span / 2 + 3;
+    plan.soilAt = () => ({ depth: 0.16, moisture: 1, bearing: 1, grip: 1 });
+    plan.limit = () => 0.16;
+    for (const z of [riverZ - span / 2 - 4, riverZ + span / 2 + 4])
+      trees.push({ x: routeAtZ(z) + 3.3, z, radius: 0.28, height: 7 });
+    for (const side of [-1, 1])
+      rocks.push({ x: routeAtZ(riverZ) + side * 4.6, z: riverZ, radius: 1.55, sunk: 0.03 });
+  }
+  if (labels[type] && type !== 'river') {
+    const spec = { ...describe(type, difficulty, mulberry32(hash(seed, index, 214))), ...options };
+    return wild(plan, spec, options.straight);
   }
   return plan;
 }

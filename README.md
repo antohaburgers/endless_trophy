@@ -1,4 +1,6 @@
-# Endless Trophy — v0.7.1 · Engineering Sandbox
+# Endless Trophy — v0.8 · Wild Terrain
+
+[Рельеф, 13 скриншотов, сравнительные заезды и ограничения](docs/WildTerrain.md)
 
 [Технический гараж, Engine Lab, лебёдка, испытания и ограничения](docs/Engineering.md)
 
@@ -26,13 +28,13 @@ Open the Vite URL in a desktop browser or iPhone Safari. On mobile, drag horizon
 
 Choose **Пауза → Качество физики**. The 9 / 21 / 39 / 63 settings cast 3 rows across the tyre. The 39-ray preset is the default. Legacy runs the original integration, stops digging and keeps existing tracks. The 9-ray mode samples ±36° with extra radial reach, while the others span ±80°. Graphics adaptation never changes this choice. Raw data for the original vehicle are in legacy.json.
 
-The square-law pedal gives 25% throttle at half travel. Change the exponent in Settings. The mixer applies master gain to both the vehicle and the separate player. The proving ground zone selector includes 27 repeatable comparison lanes.
+The square-law pedal gives 25% throttle at half travel. Change the exponent in Settings. The mixer applies master gain to both the vehicle and the separate player. The proving ground zone selector includes 40 repeatable comparison lanes.
 
 Soft surfaces use a sparse 12.5 cm lattice, sampled for plastic flow at 20 Hz. Each modified 2.5 m tile shares geometry between Three.js and Rapier. Tyres, axle parts and hull meet the same mesh. The load per footprint, tyre width, sink limit and tread slip drive a simplified pressure / sinkage and shear law inspired by [Chrono SCM](https://api.projectchrono.org/vehicle_terrain.html). This game approximation has no calibrated soil data or bulk volume conservation. Only the active region retains full detail. A save keeps at most 8 chunks with up to 6000 changed nodes each.
 
 ## World and saving
 
-Five 50 × 60 m terrain meshes share their surface with Rapier. A seeded 20-section cycle mixes washouts, fords, logs, rock gardens, switchbacks, ledges and jumps. Start a journey to configure the vehicle, rotate it by dragging and inspect the rims. Shift range or toggle LOCK at walking speed with low wheel slip. The pause menu includes statistics and a proving ground which does not replace the saved journey.
+Five 50 × 60 m terrain meshes share their surface with Rapier. Seeded section plans combine washouts, bogs, logging tracks, flowing rivers, meadows, slopes and linked mountain passes. Start a journey to configure the vehicle, rotate it by dragging and inspect the rims. Shift range or toggle LOCK at walking speed with low wheel slip. The pause menu includes statistics and a proving ground which does not replace the saved journey.
 
 Legacy journeys keep a backup and resume on a section approach. Add licensed MP3 files to public/music/ and rebuild. The build reads ID3 metadata and produces tracks.json. The player in Pause loads selected songs on demand.
 

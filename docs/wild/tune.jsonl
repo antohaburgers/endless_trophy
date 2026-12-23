@@ -1,0 +1,2 @@
+{"name":"lc","id":29,"test":"spring","dist":5.882,"x":0.272,"roll":0.806,"sink":0.136,"force":0.729,"pull":0,"peak":1.044,"crest":false,"exit":false,"reset":false,"p95":9.788}
+{"name":"lc","id":29,"test":"ballast","dist":5.863,"x":0.228,"roll":0.821,"sink":0.129,"force":0,"pull":0,"peak":1.044,"crest":false,"exit":false,"reset":false,"p95":8.266}

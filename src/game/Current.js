@@ -1,37 +1,49 @@
-import {Vector3} from 'three';
-const point=new Vector3(), force=new Vector3();
+import { Vector3 } from 'three';
+const point = new Vector3(),
+  force = new Vector3();
 // Four wetted quadrants, SI. The tyre solver handles bed friction separately.
-export function current(manager,v,dt){
-  v.flow=0; v.waterY=null;
-  if(!manager)return;
-  const c=manager.chunks.get(manager.originIndex-Math.round(v.pos.z/60));
-  if(!c)return;
-  const {plan:p,centerZ}=c;
-  if(!p.spec||(!p.pools.length&&p.riverZ===null))return;
-  const {length:L,width:W}=v.P.profile;
-  const flow=p.flow||0;
-  let total=0;
-  for(const a of [-1,1])for(const b of [-1,1]){
-    point.set(a*W*.39,v.R*.56,b*L*.32).applyQuaternion(v.quat).add(v.pos);
-    const x=point.x,z=point.z-centerZ;
-    const level=p.riverZ!==null&&Math.abs(z-p.riverZ)<p.span/2+2?.34:
-      p.pools.find(q=>((x-q.x)/q.rx)**2+((z-q.z)/q.rz)**2<1)?.y;
-    if(level==null)continue;
-    const depth=Math.min(1.35,level-point.y+v.R*.56);
-    if(depth<=0)continue;
-    v.flow=flow; v.waterY=level;
-    const vel=v.body.velocityAtPoint(point);
-    force.set(flow-vel.x,0,-vel.z);
-    const speed=force.length();
-    const hull=Math.max(0,depth-v.R*1.12);
-    const tyres=Math.min(depth,v.R*1.6);
-    const lateral=Math.abs(force.dot(v.right)), forward=Math.abs(force.dot(v.fwd));
-    const areaSpeed=(lateral*(L*hull+4*v.R*tyres)+forward*(W*hull+2*v.P.tire.width*tyres))*.25;
-    force.multiplyScalar(500*1.12*areaSpeed);
-    // Partial displacement of the open underbody and tyres, no sealed cabin.
-    force.y=9810*(W*L*.17*hull+v.P.tire.width*v.R*tyres)*.25;
-    total+=force.x;
-    v.body.applyImpulseAtPoint(force.multiplyScalar(dt),point,true);
-  }
+export function current(manager, v, dt) {
+  v.flow = 0;
+  v.waterY = null;
+  if (!manager) return;
+  const c = manager.chunks.get(manager.originIndex - Math.round(v.pos.z / 60));
+  if (!c) return;
+  const { plan: p, centerZ } = c;
+  if (!p.spec || (!p.pools.length && p.riverZ === null)) return;
+  const { length: L, width: W } = v.P.profile;
+  const flow = p.flow || 0;
+  let total = 0;
+  for (const a of [-1, 1])
+    for (const b of [-1, 1]) {
+      point
+        .set(a * W * 0.39, v.R * 0.56, b * L * 0.32)
+        .applyQuaternion(v.quat)
+        .add(v.pos);
+      const x = point.x,
+        z = point.z - centerZ;
+      const level =
+        p.riverZ !== null && Math.abs(z - p.riverZ) < p.span / 2 + 2
+          ? 0.34
+          : p.pools.find((q) => ((x - q.x) / q.rx) ** 2 + ((z - q.z) / q.rz) ** 2 < 1)?.y;
+      if (level == null) continue;
+      const depth = Math.min(1.35, level - point.y + v.R * 0.56);
+      if (depth <= 0) continue;
+      v.flow = flow;
+      v.waterY = level;
+      const vel = v.body.velocityAtPoint(point);
+      force.set(flow - vel.x, 0, -vel.z);
+
+      const hull = Math.max(0, depth - v.R * 1.12);
+      const tyres = Math.min(depth, v.R * 1.6);
+      const lateral = Math.abs(force.dot(v.right)),
+        forward = Math.abs(force.dot(v.fwd));
+      const areaSpeed =
+        (lateral * (L * hull + 4 * v.R * tyres) + forward * (W * hull + 2 * v.P.tire.width * tyres)) * 0.25;
+      force.multiplyScalar(500 * 1.12 * areaSpeed);
+      // Partial displacement of the open underbody and tyres, no sealed cabin.
+      force.y = 9810 * (W * L * 0.17 * hull + v.P.tire.width * v.R * tyres) * 0.25;
+      total += force.x;
+      v.body.applyImpulseAtPoint(force.multiplyScalar(dt), point, true);
+    }
   return total;
 }

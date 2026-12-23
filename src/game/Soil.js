@@ -1,4 +1,4 @@
-import {cover} from './Biomes.js';
+import { cover } from './Biomes.js';
 // A sparse plastic depth field. Each mutable tile replaces just 5x5 original
 // quads. The renderer and Rapier consume the same coordinates and triangles.
 import * as T from 'three';
@@ -100,7 +100,7 @@ export class Soil {
         }
         moist[q] = mix(wet, 1, 0);
       }
-    tile.moist=moist.slice();
+    tile.moist = moist.slice();
     tile.base = pos;
     tile.paint = rgb;
     g.setAttribute('position', new T.BufferAttribute(pos.slice(), 3));
@@ -132,22 +132,25 @@ export class Soil {
             j = tile.j + b,
             mm = this.cells.get(key(i, j)) || 0,
             h = mm * 0.001;
-          g.attributes.wet.setX(q, tile.moist[q] + Math.max(0,h));
+          g.attributes.wet.setX(q, tile.moist[q] + Math.max(0, h));
           p.setY(q, tile.base[3 * q + 1] - h);
-          const neighbor = Math.max(
-              Math.abs(mm - (this.cells.get(key(i - 1, j)) || 0)),
-              Math.abs(mm - (this.cells.get(key(i + 1, j)) || 0)),
-              Math.abs(mm - (this.cells.get(key(i, j - 1)) || 0)),
-              Math.abs(mm - (this.cells.get(key(i, j + 1)) || 0)),
-            ) * 0.001,
+          const neighbor =
+              Math.max(
+                Math.abs(mm - (this.cells.get(key(i - 1, j)) || 0)),
+                Math.abs(mm - (this.cells.get(key(i + 1, j)) || 0)),
+                Math.abs(mm - (this.cells.get(key(i, j - 1)) || 0)),
+                Math.abs(mm - (this.cells.get(key(i, j + 1)) || 0)),
+              ) * 0.001,
             lip = clamp(neighbor / 0.038, 0, 1),
             // Render compression and raised edges from actual signed rut depth.
-            tint = h > 0 ? 1 - Math.min(0.74, h * 7.5) : h < 0 ? 1 + Math.min(.38,-h*9) : 1,
+            tint = h > 0 ? 1 - Math.min(0.74, h * 7.5) : h < 0 ? 1 + Math.min(0.38, -h * 9) : 1,
             mudTint = h > 0 ? clamp(h * 2.8, 0, 0.78) : 0,
             base = 3 * q;
           c.array[base] = tile.paint[base] * tint * (1 - 0.18 * mudTint) + 0.068 * mudTint;
-          c.array[base + 1] = tile.paint[base + 1] * tint * (1 - 0.2 * mudTint) + 0.037 * mudTint + lip * 0.012;
-          c.array[base + 2] = tile.paint[base + 2] * tint * (1 - 0.22 * mudTint) + 0.023 * mudTint + lip * 0.007;
+          c.array[base + 1] =
+            tile.paint[base + 1] * tint * (1 - 0.2 * mudTint) + 0.037 * mudTint + lip * 0.012;
+          c.array[base + 2] =
+            tile.paint[base + 2] * tint * (1 - 0.22 * mudTint) + 0.023 * mudTint + lip * 0.007;
         }
       p.needsUpdate = c.needsUpdate = g.attributes.wet.needsUpdate = true;
       g.computeVertexNormals();
@@ -176,9 +179,9 @@ export class Soil {
     const length = clamp(Math.sqrt(Math.max(0.003, 2 * R * Math.max(0.006, w.pen))), 0.1, R * 0.68);
     // Simplified pressure/sinkage and remoulding, SI. Deeper tracks
     // compact, shear breaks the upper layer; hardpan limits plastic yield.
-    const plan=this.data.plan;
-    const bearing=plan.soilAt?cover(plan,x,z).bearing:1;
-    const footprint=plan.soilAt?clamp(Math.sqrt(22/v.current.psi),.82,1.55):1;
+    const plan = this.data.plan;
+    const bearing = plan.soilAt ? cover(plan, x, z).bearing : 1;
+    const footprint = plan.soilAt ? clamp(Math.sqrt(22 / v.current.psi), 0.82, 1.55) : 1;
     const pressure = w.FnAvg / (2 * length * B * footprint * bearing);
     const shear = 1 - Math.exp(-Math.abs(w.slipVel) * 0.23);
     const target = limit * clamp(0.93 * ((pressure / (9500 / B + 68000)) ** (1 / 1.15) + 0.72 * shear), 0, 1);

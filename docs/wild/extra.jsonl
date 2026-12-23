@@ -1,0 +1,9 @@
+{"name":"jimny","id":29,"test":"escape","dist":-8.008,"x":13.324,"roll":0.897,"sink":0.079,"force":4.428,"pull":0,"peak":2.613,"crest":false,"exit":true,"reset":false,"p95":5.187}
+{"name":"jimny","id":35,"test":"assist","dist":6.139,"x":-0.004,"roll":0.846,"sink":0,"force":0,"pull":2777.74,"peak":1.535,"crest":false,"exit":false,"reset":false,"p95":2.968}
+{"name":"jimny","id":32,"test":"stock","dist":31.008,"x":1.372,"roll":0.95,"sink":0.027,"force":0,"pull":0,"peak":1.802,"crest":false,"exit":false,"reset":true,"p95":4.091}
+{"name":"lc","id":29,"test":"escape","dist":5.926,"x":0.295,"roll":0.817,"sink":0.129,"force":3.456,"pull":0,"peak":1.044,"crest":false,"exit":false,"reset":false,"p95":9.728}
+{"name":"lc","id":35,"test":"assist","dist":7.407,"x":0.005,"roll":0.859,"sink":0,"force":0,"pull":6336.684,"peak":2.326,"crest":false,"exit":false,"reset":false,"p95":1.574}
+{"name":"lc","id":32,"test":"stock","dist":31.006,"x":1.359,"roll":0.963,"sink":0.042,"force":0,"pull":0,"peak":1.854,"crest":false,"exit":false,"reset":true,"p95":2.58}
+{"name":"hilux","id":29,"test":"escape","dist":6.272,"x":0.002,"roll":0.773,"sink":0.088,"force":8.06,"pull":0,"peak":1.157,"crest":false,"exit":false,"reset":false,"p95":6.191}
+{"name":"hilux","id":35,"test":"assist","dist":4.464,"x":0.001,"roll":0.973,"sink":0,"force":0,"pull":13042.421,"peak":1.141,"crest":false,"exit":false,"reset":false,"p95":2.078}
+{"name":"hilux","id":32,"test":"stock","dist":31.004,"x":0.777,"roll":0.924,"sink":0.03,"force":0,"pull":0,"peak":1.967,"crest":false,"exit":false,"reset":true,"p95":1.873}
