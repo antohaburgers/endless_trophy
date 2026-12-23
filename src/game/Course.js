@@ -44,6 +44,7 @@ export function course(id) {
         for (const z of [8, 4, 0]) plan.rocks.push({ x, z, radius: 0.82, sunk: 0 });
     if (id === 20) plan.pools.push({ x: 0, z: 0, y: -0.04, rx: 9, rz: 8 });
     plan.trees = plan.trees.filter((t) => Math.abs(t.x) > 7);
+    for(const z of [-17,-7,7,20])for(const x of [-5,5])plan.trees.push({x,z,radius:.28,height:7});
     plan.logs = (id === 0 ? [0.14] : id === 1 ? [0.08, 0.13, 0.18] : []).map((r, k) => ({
       r,
       x: 0,

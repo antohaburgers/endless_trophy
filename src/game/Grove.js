@@ -209,8 +209,6 @@ export function decorate(group, plan) {
   const treeMat = new T.MeshStandardMaterial({
     flatShading: true,
     roughness: 0.92,
-    transparent: true,
-    depthWrite: false,
   });
   for (const [k, list] of batches) {
     const isTree = k.startsWith('tree:');

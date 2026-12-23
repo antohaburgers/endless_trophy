@@ -14,7 +14,7 @@ export function garage(root,c,P,set,test){
  root.closest('#prep').classList.toggle('advanced',!simple)
  const strip=el(root,'div');strip.className='bank'
  select(strip,'',Object.fromEntries(['Быстро','Engine Lab',...Object.keys(groups),'Мои сборки'].map(n=>[n,n=== 'Быстро'?'Быстро':'⚙ '+n])),page,v=>{page=v;refresh();scroll.scrollTop=0}).id='category'
- el(strip,'button','Полигон ↗',test).id='trackTest'
+ el(strip,'button','Полигон',test).id='trackTest'
  if(simple){
  select(root,'Сборка',{'':'Своя',...names(builds)},'',n=>n&&set(ready(n))).id='build'
  motorMenu(root,c,refresh,false)
