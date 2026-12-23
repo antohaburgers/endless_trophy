@@ -1,3 +1,4 @@
+import { current } from '../src/game/Current.js';
 import { deform } from '../src/game/Soil.js';
 import R from '@dimforge/rapier3d-compat';
 import { Group } from 'three';
@@ -5,9 +6,9 @@ import { ChunkManager } from '../src/game/ChunkManager.js';
 import { Vehicle } from '../src/vehicle/SoftVehicle.js';
 import { configure, selectDrive, together } from '../src/game/Setup.js';
 await R.init();
-export function run(i, seed = 42, low = false, lock = false, config = {}, branch = 0, full = false) {
+export function run(i, seed = 42, low = false, lock = false, config = {}, branch = 0, full = false, natural = false) {
   const world = new R.World({ x: 0, y: -9.81, z: 0 }),
-    m = new ChunkManager({ RAPIER: R, world, root: new Group(), seed, originIndex: i });
+    m = new ChunkManager({ RAPIER: R, world, root: new Group(), seed, originIndex: i, natural, travel: natural });
   world.timestep = 1 / 240;
   const p = m.add(i).plan,
     line = p.lines[branch],
@@ -51,6 +52,7 @@ export function run(i, seed = 42, low = false, lock = false, config = {}, branch
       clutch: 0,
       handbrake: 0,
     });
+    if (natural) current(m,v,1/240);
     deform(m, v);
     world.step();
     v.readBody();

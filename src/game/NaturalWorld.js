@@ -66,7 +66,7 @@ export function naturalPlan(seed, index, field = bakeGeography(seed, index)) {
   };
   p.spec ??= { type };
   p.muddy = (x, z, n = p.near(x, z)) =>
-    (wet > 0.55 && localMud(x, z, n) && n.d < 8) || (geo(x, z, 1) > 0.72 && geo(x, z, 3) > 0.36);
+    (wet > 0.55 && localMud(x, z, n) && n.d < 8) || (n.d > 2.2 && geo(x, z, 1) > 0.72 && geo(x, z, 3) > 0.36);
   const localSoil = p.soilAt;
   p.soilAt = (x, z) => {
     const wetness = geo(x, z, 1),
@@ -75,7 +75,11 @@ export function naturalPlan(seed, index, field = bakeGeography(seed, index)) {
     return {
       ...local,
       moisture: lerp(wetness, local?.moisture ?? wetness, 0.5),
-      depth: (local?.depth ?? 0.25) * (0.35 + 0.65 * saturation),
+      depth: lerp(
+        0.055,
+        (local?.depth ?? 0.25) * (0.35 + 0.65 * saturation),
+        smoothstep(1.2, 3.8, Math.abs(x - p.routeAtZ(z))),
+      ),
     };
   };
   p.limit = (x, z) => p.soilAt(x, z).depth;

@@ -4,6 +4,7 @@ import { Group, Raycaster, Vector3 } from 'three';
 import { ChunkManager } from '../src/game/ChunkManager.js';
 import { naturalPlan } from '../src/game/NaturalWorld.js';
 import { validateChunkPlan } from '../src/game/WorldGenerator.js';
+import { run } from './drive.mjs';
 await R.init();
 let seams = 0,
   routes = 0,
@@ -47,7 +48,7 @@ for (const natural of [false, true]) {
     world.step();
     const c = m.chunks.get(index);
     // Dynamic soil may remove faces only from its own rendered chunk.
-    assert.notEqual(c.soil.data.indices.buffer,c.soil.data.terrainGeo.index.array.buffer);
+    assert.notEqual(c.soil.data.indices.buffer, c.soil.data.terrainGeo.index.array.buffer);
     for (const x of natural ? [-145, -55, -25, 0, 25, 55, 145] : [-24, 0, 24]) {
       const hit = world.castRay(
         new R.Ray({ x, y: 100, z: c.centerZ }, { x: 0, y: -1, z: 0 }),
@@ -109,4 +110,10 @@ for (const natural of [false, true]) {
     maxBakeSlice: Math.max(...slices),
     peak,
   });
+}
+
+for (const index of [0, 4, 8]) {
+  const result = run(index, 2718, true, true, {}, 0, false, true);
+  assert.equal(result[4], '59/59', 'Vehicle stopped in ' + result[1]);
+  console.log('Vehicle completed', result[1], result[4]);
 }
