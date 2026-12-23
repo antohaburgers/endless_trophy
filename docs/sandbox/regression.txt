@@ -1,0 +1,43 @@
+jimny 15092 8
+jimny 0-20 s / braking m 1.821 2.715 20.044319445458388
+jimny step median/p95 ms 0.5556020000003628 0.844414000001052
+jimny 27 OK
+lc 27216 8
+lc 0-20 s / braking m 0.900 3.339 20.04822396058894
+lc step median/p95 ms 0.6692670000011276 1.2987739999989572
+lc 27 OK
+hilux 23720 9
+hilux 0-20 s / braking m 1.146 3.729 20.05203761623105
+hilux step median/p95 ms 0.6134220000021742 1.6296260000017355
+hilux 27 OK
+arm 7.7214 4.69696418762207
+lc Три бревна z -15.0 min arm 3.18 up 0.97 pitch deg -9 12 overlap 0 frames 765 us 106
+jimny Крупные камни z -15.0 min arm 2.50 up 1.00 pitch deg -2 3 overlap 0 frames 835 us 62
+hilux Глубокая грязь z -15.0 min arm 3.86 up 0.98 pitch deg -5 1 overlap 0 frames 1016 us 57
+lc Подъём и спуск z -15.0 min arm 3.16 up 0.83 pitch deg -34 32 overlap 0 frames 777 us 74
+jimny Брод z -15.0 min arm 2.57 up 0.98 pitch deg -12 12 overlap 0 frames 842 us 45
+hilux Узкие ворота 1,90 м z 10.1 min arm 3.11 up 0.99 pitch deg -3 2 overlap 0 frames 1200 us 70
+lc Опрокидывание z 2.4 min arm 3.16 up -0.43 pitch deg -44 1 overlap 0 frames 1200 us 205
+jimny reverse z 29.0 min arm 7.06 up 1.00 pitch deg -1 0 overlap 0 frames 427 us 87
+seam peak per 0.2m sample 0.20098824904765875
+4.6 V8 petrol 0.370
+Works V8 5.0 petrol 0.369
+3.5 V8 petrol (carburettor) 0.342
+2.5 300Tdi diesel 0.513
+2.5 Td5 diesel 0.461
+2.4 TDCi Puma diesel 0.489
+Mercedes 4.0 V8 biturbo petrol 0.410
+Lancia 2.0 16v turbo petrol 0.431
+KamAZ-7403 10.85 V8 turbodiesel 0.359
+YaMZ-238M2 14.86 V8 diesel 0.334
+F6A 0.66 Turbo 0.408
+1UZ-FE 4.0 V8 0.357
+Suzuki M13A 0.442
+Toyota 1KZ-TE 0.494
+Toyota 1HD-FTE 0.434
+Toyota 1FZ-FE 0.401
+Toyota 2JZ-GTE 0.407
+Mazda 13B-REW Turbo 0.377
+Mazda 20B Turbo · Sport 0.372
+American 5.7 V8 · Custom 0.367
+6.2 V8 Supercharged · Custom 0.382

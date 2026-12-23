@@ -75,11 +75,11 @@
         <button id="newJourney">Гараж · новое путешествие</button>
         <button id="recover">Восстановить автомобиль</button>
         <button id="softOpen">Качество физики</button><button id="settings">Настройки</button>
-        <button id="labFromMenu">Испытательный полигон</button>
+        <button id="restartYard" hidden>Начать испытание заново</button><button id="labFromMenu">Испытательный полигон</button>
         <button id="devButton">Диагностика</button>
         <button id="home">В главное меню</button>
         <aside hidden>
-          <h2>Настройки</h2><small>Classic · Руль слева внизу. На свободном месте проведи пальцем для поворота камеры или разведи два пальца для приближения. Прицел возвращает вид сзади.</small>
+          <h2>Настройки</h2><small>Classic · Руль слева внизу. На свободном месте проведи пальцем для поворота камеры или разведи два пальца для приближения. Прицел возвращает вид сзади. Сброс ставит машину на колёса, удержание две секунды возвращает на безопасное место. Для лебёдки нажми «Трос», выбери крепление и дерево, затем удерживай «Тянуть».</small>
           <label
             >Графика<select id="quality">
               <option value="auto">Баланс</option>
@@ -136,7 +136,7 @@
           <div id="role"></div><select id="car" aria-label="Автомобиль"></select><b id="spec"></b><div id="story"></div>
           <div id="bench"></div>
           <div id="paints"></div>
-          <button id="wash">Вымыть машину</button>
+          <div class="row"><button id="wash">Мойка</button><label>Зум<input id="garageZoom" type="range" min=".76" max="1.25" step=".01" value="1"></label></div>
           <label
             >Шины<select id="size">
               <option value="33">33″</option>

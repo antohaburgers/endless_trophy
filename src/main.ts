@@ -1,7 +1,9 @@
-import {wash,collect,coat} from './game/Grime.js'
-import {rescue,localReset} from './game/Recovery.js'
-let recovery
-import {garage} from './game/Garage.js';import {dyno} from './game/Motors.js';let toLab=false;
+import { wash, collect, coat } from './game/Grime.js';
+import { rescue, localReset } from './game/Recovery.js';
+let recovery;
+import { garage } from './game/Garage.js';
+import { dyno } from './game/Motors.js';
+let toLab = false;
 import { Classic } from './game/Classic.js';
 import { skyDome } from './game/Backdrop.js';
 import { deform } from './game/Soil.js';
@@ -284,10 +286,10 @@ let beams;
 function buildCar() {
   const model = rig(physics);
   spray = trail(worldRoot);
-  coat(model,physics.id)
   carRoot = model.root;
   wheelVisuals = model.wheels;
   for (const item of wheelVisuals) item.skin = tyreSkin(item.wheel, physics.tire.radius);
+  coat(model, physics.id);
   links = model.update;
   beams = model.beams;
   worldRoot.add(carRoot);
@@ -549,11 +551,7 @@ function makeAudio() {
         ctx.currentTime,
         0.08,
       );
-      filter.frequency.setTargetAtTime(
-        splash ? 2600 : s?.mud ? 330 : 510 + speed * 520,
-        ctx.currentTime,
-        0.1,
-      );
+      filter.frequency.setTargetAtTime(splash ? 2600 : s?.mud ? 330 : 510 + speed * 520, ctx.currentTime, 0.1);
       const d = vehicle.drivetrain;
       if (node.profile !== physics) {
         node.profile = physics;
@@ -626,14 +624,16 @@ const viewOffset = new THREE.Vector3(0, 0, -1),
 function updateTelemetry() {
   const kmh = Math.abs(vehicle.speed) * 3.6;
   $('#readout').textContent = `${kmh.toFixed(0)} км/ч  ·  ${vehicle.drivetrain.rpm.toFixed(0)} rpm`;
-  const d=vehicle.drivetrain,t=d.shaft||0,rope=recovery.rope
-  $('#telemetry').innerHTML = 
-  `${Math.round(d.rpm)} rpm · ${t.toFixed(0)} Н·м · ${(t*d.rpm/9549).toFixed(1)} кВт · нагрузка ${Math.round(d.load*100)}% · дроссель ${Math.round(d.thr*100)}%<br>i ${d.currentRatio().toFixed(2)} · мосты ${d.axleDrive.map(Math.round).join('/')} Н·м · LOCK ${+d.frontLock}/${+d.centreLocked}/${+d.rearLock} · трос ${(rope.length||0).toFixed(1)} м / ${Math.round(rope.tension)} Н<br>` +
+  const d = vehicle.drivetrain,
+    t = d.shaft || 0,
+    rope = recovery.rope;
+  $('#telemetry').innerHTML =
+    `${Math.round(d.rpm)} rpm · ${t.toFixed(0)} Н·м · ${((t * d.rpm) / 9549).toFixed(1)} кВт · нагрузка ${Math.round(d.load * 100)}% · дроссель ${Math.round(d.thr * 100)}%<br>i ${d.currentRatio().toFixed(2)} · мосты ${d.axleDrive.map(Math.round).join('/')} Н·м · LOCK ${+d.frontLock}/${+d.centreLocked}/${+d.rearLock} · трос ${(rope.length || 0).toFixed(1)} м / ${Math.round(rope.tension)} Н<br>` +
     `<b>${stat.fps.toFixed(0)} FPS</b> · frame ${stat.frameMs.toFixed(1)} ms · phys ${stat.physicsMs.toFixed(2)} ms · soil ${stat.soilMs.toFixed(2)} ms · draw ${stat.renderMs.toFixed(1)} ms · mud FX ${spray.activeCount()}<br>Speed ${kmh.toFixed(0)} км/ч · gear ${vehicle.drivetrain.selector} ${vehicle.drivetrain.autoGear || ''} · газ ${Math.round(controls.input.throttle * 100)}%<br>${vehicle.mode} · ${vehicle.fan.length * 3} луч./кол. · ${stat.checks}/кадр · ${rayRate}/с · шины ${vehicle.contactMs.toFixed(2)} мс<br>` +
     vehicle.wheels
       .map(
         (w, i) =>
-          `${['FL', 'FR', 'RL', 'RR'][i]} ${w.contact?"●":"○"} ${Math.round(w.Fn||0)} Н · ход ${Math.round(1000*(w.axle.c+w.side*physics.track*.5*Math.sin(w.axle.phi)))} мм · ${(w.axle.vz-w.axle.vMountU+w.side*.5*physics.track*w.axle.Om*Math.cos(w.axle.phi)).toFixed(2)} м/с · шина ${Math.round(1000*Math.max(0,w.pen))} мм · slip ${(w.slipSteady || 0).toFixed(2)} · sink ${Math.round((w.sink || 0) * 100)} см · compact ${Math.round((w.compaction || 0) * 100)}% · grip ${(w.muRatio || 0).toFixed(2)} · crr ${(w.crrRatio || 0).toFixed(2)} · ${w.surf?.name || '—'}`,
+          `${['FL', 'FR', 'RL', 'RR'][i]} ${w.contact ? '●' : '○'} ${Math.round(w.Fn || 0)} Н · ход ${Math.round(1000 * (w.axle.c + w.side * physics.track * 0.5 * Math.sin(w.axle.phi)))} мм · ${(w.axle.vz - w.axle.vMountU + w.side * 0.5 * physics.track * w.axle.Om * Math.cos(w.axle.phi)).toFixed(2)} м/с · шина ${Math.round(1000 * Math.max(0, w.pen))} мм · slip ${(w.slipSteady || 0).toFixed(2)} · sink ${Math.round((w.sink || 0) * 100)} см · compact ${Math.round((w.compaction || 0) * 100)}% · grip ${(w.muRatio || 0).toFixed(2)} · crr ${(w.crrRatio || 0).toFixed(2)} · ${w.surf?.name || '—'}`,
       )
       .join('<br>');
 }
@@ -668,6 +668,7 @@ let boom = 0;
 let config = { ...stock },
   preview = null,
   draft,
+  garageZoom = 1,
   previewAngle = 0,
   detail = false,
   testIndex = null,
@@ -700,7 +701,7 @@ function driveHUD() {
   const d = vehicle.drivetrain;
   for (const [id, active] of [
     ['range', d.range === 'low'],
-    ['lock', d.frontLock && d.rearLock],
+    ['lock', d.frontLock || d.rearLock || d.centerLock],
   ]) {
     const el = $('#' + id);
     el.classList.toggle('active', active);
@@ -712,7 +713,13 @@ function switchMode(range) {
   const d = vehicle.drivetrain;
   const rear = d.rwd;
   const low = d.range === 'low';
-  if (!selectDrive(vehicle, range ? !rear && !low : low, together(range ? (d.requested??d.frontLock) : !(d.requested??d.frontLock))))
+  if (
+    !selectDrive(
+      vehicle,
+      range ? !rear && !low : low,
+      together(range ? (d.requested ?? d.frontLock) : !(d.requested ?? d.frontLock)),
+    )
+  )
     message('Сбавь скорость до 4 км/ч и отпусти газ');
   else if (physics.drive.layout === 'parttime' && (range ? low : rear)) d.toggleRwd(vehicle.speed);
   driveHUD();
@@ -721,6 +728,7 @@ function clearPreview() {
   if (!preview) return;
   scene.remove(preview);
   preview.traverse((o) => {
+    if (o.isInstancedMesh) o.dispose();
     if (o.isInstancedMesh) o.dispose();
     o.geometry?.dispose();
     o.material?.dispose();
@@ -733,14 +741,28 @@ function previewCar() {
   clearPreview();
   const p = configure(draft),
     m = rig(p);
-  garage($('#bench'),draft,p,next=>{draft=next;previewCar()},()=>{toLab=true;$('#depart').click()})
-  coat(m,p.id)
+  garage(
+    $('#bench'),
+    draft,
+    p,
+    (next) => {
+      draft = next;
+      previewCar();
+    },
+    () => {
+      toLab = true;
+      $('#depart').click();
+    },
+  );
+  coat(m, p.id);
   preview = m.root;
   const f = p.profile,
     ride = staticRide(p);
   $('#car').value = p.id;
   $('#role').textContent = f.role;
-  $('#spec').textContent = stats(p).join(' · ').replace(/[0-9]* л.с./,dyno(p.engine).hp+' л.с.');
+  $('#spec').textContent = stats(p)
+    .join(' · ')
+    .replace(/[0-9]* л.с./, dyno(p.engine).hp + ' л.с.');
   $('#story').textContent = f.spring + '. ' + f.description;
   $('#size').replaceChildren(...f.sizes.map((n) => new Option(n + '″', n)));
   for (let i = 0; i < 4; i++) {
@@ -763,6 +785,11 @@ function previewCar() {
 }
 function openPrep() {
   draft = structuredClone(config);
+  if (title)
+    try {
+      const last = JSON.parse(localStorage.getItem('et-kit'));
+      if (last) draft = kit(last.id, last);
+    } catch {}
   $('#prep').parentElement.scrollTop = 0;
   previewAngle = 0;
   detail = false;
@@ -778,7 +805,8 @@ function closePrep() {
   $('#prep').hidden = $('#rotateHint').hidden = true;
 }
 function bindExtras() {
-  $('#wash').onclick=()=>wash(draft.id)
+  $('#garageZoom').oninput = (e) => (garageZoom = Number(e.target.value));
+  $('#wash').onclick = () => wash(draft.id);
 
   for (const [id, f] of Object.entries(fleet)) $('#car').add(new Option(f.title, id));
   $('#car').onchange = (e) => {
@@ -813,8 +841,9 @@ function bindExtras() {
   for (const key of ['size', 'rate', 'lift'])
     $('#' + key).onchange = (e) => {
       draft[key] = Number(e.target.value);
-      if(key==='rate'&&draft.parts)for(const k of ['k0','k1','bump0','bump1','rebound0','rebound1'])delete draft.parts[k]
-      if(key==='size'&&draft.parts?.rimRadius>draft.size*.0127-.075)delete draft.parts.rimRadius
+      if (key === 'rate' && draft.parts)
+        for (const k of ['k0', 'k1', 'bump0', 'bump1', 'rebound0', 'rebound1']) delete draft.parts[k];
+      if (key === 'size' && draft.parts?.rimRadius > draft.size * 0.0127 - 0.075) delete draft.parts.rimRadius;
       previewCar();
     };
   $('#testSetup').onclick = $('#newJourney').onclick = openPrep;
@@ -832,7 +861,11 @@ function bindExtras() {
     } catch {}
     closePrep();
     if (toLab || gameMode === 'lab') {
-      if(toLab){testIndex=3;station=station??24;toLab=false}
+      if (toLab) {
+        testIndex = 3;
+        station = station ?? 24;
+        toLab = false;
+      }
       startWorld('lab');
       setPaused(false);
     } else {
@@ -882,8 +915,7 @@ function addStats(dt, chunk) {
     i = chunk.index;
   if (chunk.plan.difficulty >= 2 && !a.done.includes(i)) {
     if (z > 14) a.started = i;
-    if (chunk.plan.type === 'river' && v.wheels.some((w) => w.contact && w.surf.name === 'Water'))
-      a.waded = i;
+    if (chunk.plan.type === 'river' && v.wheels.some((w) => w.contact && w.surf.name === 'Water')) a.waded = i;
     if (z < -22 && a.started === i && v.up.y > 0.7 && (chunk.plan.type !== 'river' || a.waded === i)) {
       a.done.push(i);
       if (a.waded === i) a.rivers++;
@@ -908,8 +940,8 @@ function statsPanel() {
 function startWorld(mode, saved = null) {
   document.body.classList.toggle('lab', mode === 'lab');
   showMode();
-  recovery?.close()
-  if(mode==='lab')title=false
+  recovery?.close();
+  if (mode === 'lab') title = false;
   disposeCurrentWorld();
   gameMode = mode;
   paused = false;
@@ -923,8 +955,7 @@ function startWorld(mode, saved = null) {
   const legacy = saved && saved.generator !== 4;
   if (legacy) {
     try {
-      if (!localStorage.getItem('et-backup-v03'))
-        localStorage.setItem('et-backup-v03', JSON.stringify(saved));
+      if (!localStorage.getItem('et-backup-v03')) localStorage.setItem('et-backup-v03', JSON.stringify(saved));
     } catch {}
   }
   if (legacy)
@@ -996,8 +1027,7 @@ function startWorld(mode, saved = null) {
     const routeZ = localZ - chunkManager.localCenter(globalChunk);
     const x = plan.routeAtZ(routeZ),
       y = plan.heightAt(x, routeZ) + 0.06;
-    spawn =
-      resuming && !legacy ? { ...saved.position, z: saved.position.z + localShift } : { x, y, z: localZ };
+    spawn = resuming && !legacy ? { ...saved.position, z: saved.position.z + localShift } : { x, y, z: localZ };
     yaw = resuming ? saved.yaw || 0 : 0;
   } else {
     buildTestGround();
@@ -1057,7 +1087,7 @@ function saveProgress(force = false) {
   journey.distance = distance;
   journey.progress = Math.max(journey.progress, distance);
   const upright = Math.abs(vehicle.pos.x) < 21.5 && vehicle.up.y > 0.94 && vehicle.pos.y > -2;
-  if (upright && vehicle.wheels.every((w) => w.contact && !w.surf?.mud && w.surf?.name !== "Water"))
+  if (upright && vehicle.wheels.every((w) => w.contact && !w.surf?.mud && w.surf?.name !== 'Water'))
     journey.lastSafe = {
       position: { x: vehicle.pos.x, y: vehicle.pos.y, z: vehicle.pos.z },
       yaw: vehicle.yaw(),
@@ -1082,20 +1112,23 @@ function saveProgress(force = false) {
     lastSafe: journey.lastSafe,
   });
 }
-function resetCar(near=false) {
+function resetCar(near = false) {
   if (!vehicle) return;
-  recovery.close()
-  if (!(near && localReset(vehicle,RAPIER,world))) {
-  if (gameMode === 'journey' && journey.lastSafe) {
-    vehicle.reset(
-      { ...journey.lastSafe.position, y: journey.lastSafe.position.y + 0.14 },
-      journey.lastSafe.yaw,
-    );
-  } else vehicle.reset(labSpawn, 0);
+  recovery.close();
+  if (!(near && localReset(vehicle, RAPIER, world))) {
+    if (gameMode === 'journey' && journey.lastSafe) {
+      vehicle.reset(
+        { ...journey.lastSafe.position, y: journey.lastSafe.position.y + 0.14 },
+        journey.lastSafe.yaw,
+      );
+    } else vehicle.reset(labSpawn, 0);
   }
-  staticRide(physics).forEach((r,i)=>vehicle.axles[i].c=r.c)
-  for(const w of vehicle.wheels){w.sink=w.compaction=w.wetness=w.spin=w.Fn=w.FnAvg=0;w.contact=false}
-  vehicle.updateGeometry()
+  staticRide(physics).forEach((r, i) => (vehicle.axles[i].c = r.c));
+  for (const w of vehicle.wheels) {
+    w.sink = w.compaction = w.wetness = w.spin = w.Fn = w.FnAvg = 0;
+    w.contact = false;
+  }
+  vehicle.updateGeometry();
   orbit.first = true;
   journey.stats.alt = null;
   prev.copy(vehicle.pos);
@@ -1109,8 +1142,9 @@ function setPaused(value) {
   $('aside').hidden = true;
   $('#softPanel').hidden = true;
   $('#newJourney').textContent = gameMode === 'lab' ? 'Гараж · сменить машину' : 'Гараж · новое путешествие';
+  $('#restartYard').hidden = gameMode !== 'lab';
   $('#labFromMenu').textContent = gameMode === 'lab' ? 'Вернуться в путешествие' : 'Испытательный полигон';
-  if(value && recovery)recovery.rope.reel=0
+  if (value && recovery) recovery.rope.reel = 0;
   if (value) $('#dev').open = false;
   $('#resume').hidden = title && !hasSave;
   $('#resume').textContent = title ? 'Продолжить путешествие' : 'Продолжить';
@@ -1146,7 +1180,8 @@ function updateJourney(dt) {
   if (shift) {
     carRoot.position.z += shift;
     spray(vehicle, 0, shift);
-    orbit.shift(shift);recovery.shift(shift);
+    orbit.shift(shift);
+    recovery.shift(shift);
     cameraFocus.z += shift;
     prev.z += shift;
   }
@@ -1164,7 +1199,7 @@ function updateJourney(dt) {
     Math.abs(vehicle.pos.x) < 21.5 &&
     vehicle.up.y > 0.94 &&
     vehicle.pos.y > -2 &&
-    vehicle.wheels.every((w) => w.contact && !w.surf?.mud && w.surf?.name !== "Water")
+    vehicle.wheels.every((w) => w.contact && !w.surf?.mud && w.surf?.name !== 'Water')
   )
     journey.lastSafe = {
       position: { x: vehicle.pos.x, y: vehicle.pos.y, z: vehicle.pos.z },
@@ -1229,16 +1264,25 @@ function registerPWA() {
   });
 }
 function bindUI() {
-  recovery=rescue(scene,camera,()=>({v:vehicle,m:chunkManager,R:RAPIER,world}))
-  const reset=$('#reset')
-  let timer,held
-  reset.onpointerdown=e=>{
-    reset.setPointerCapture(e.pointerId);held=false
-    timer=setTimeout(()=>{held=true;resetCar()},2000)
-  }
-  reset.onpointerup=()=>{clearTimeout(timer);if(!held)resetCar(true)}
-  reset.onpointercancel=reset.onlostpointercapture=()=>clearTimeout(timer)
-  reset.onclick=e=>{if(!e.detail&&e.pointerType===undefined)resetCar(true)}
+  recovery = rescue(scene, camera, () => ({ v: vehicle, m: chunkManager, R: RAPIER, world }));
+  const reset = $('#reset');
+  let timer, held;
+  reset.onpointerdown = (e) => {
+    reset.setPointerCapture(e.pointerId);
+    held = false;
+    timer = setTimeout(() => {
+      held = true;
+      resetCar();
+    }, 2000);
+  };
+  reset.onpointerup = () => {
+    clearTimeout(timer);
+    if (!held) resetCar(true);
+  };
+  reset.onpointercancel = reset.onlostpointercapture = () => clearTimeout(timer);
+  reset.onclick = (e) => {
+    if (!e.detail && e.pointerType === undefined) resetCar(true);
+  };
 
   bindSoft(() => vehicle);
   for (const key of ['zoom', 'sensitivity']) {
@@ -1253,7 +1297,12 @@ function bindUI() {
     ensureAudio();
     vehicle.drivetrain.startEngine();
   });
+  $('#restartYard').onclick = () => {
+    startWorld('lab');
+    setPaused(false);
+  };
   $('#teleport').addEventListener('change', () => {
+    recovery.close();
     if (gameMode !== 'lab') return;
     if ($('#teleport').value.startsWith('yard')) {
       station = Number($('#teleport').value.slice(4));
@@ -1423,7 +1472,7 @@ function frame(now) {
       if (gameMode === 'journey') {
         journey.stats.metres += Math.abs(vehicle.speed) * H;
       }
-      recovery.rope.step(vehicle,H);
+      recovery.rope.step(vehicle, H);
       vehicle.step(H, controls.input);
       const soilStart = performance.now();
       deform(chunkManager, vehicle);
@@ -1443,7 +1492,8 @@ function frame(now) {
   updateCarVisuals(acc / H);
   if (!paused) {
     audio.update();
-    spray(vehicle, dt, 0);collect(vehicle,dt)
+    spray(vehicle, dt, 0);
+    collect(vehicle, dt);
   }
   if (chunkManager) {
     updateJourney(elapsed);
@@ -1482,7 +1532,11 @@ function frame(now) {
     if (camera.aspect < 1) center.copy(preview.position).add(new THREE.Vector3(0, -0.6, 0));
     camera.position
       .copy(center)
-      .add(detail ? new THREE.Vector3(3.95, 0.45, -1.54) : new THREE.Vector3(9.3, 5.3, -9.3));
+      .add(
+        detail
+          ? new THREE.Vector3(3.95, 0.45, -1.54)
+          : new THREE.Vector3(9.3, 5.3, -9.3).multiplyScalar(garageZoom),
+      );
     camera.lookAt(center);
   } else if (classic) {
     orbit.update(camera, world, vehicle, carRoot, chunkManager, dt);
@@ -1573,7 +1627,7 @@ function frame(now) {
       if (!group.visible) continue;
     }
   const r0 = performance.now();
-  if(!paused)recovery.draw(vehicle);
+  if (!paused) recovery.draw(vehicle);
   renderer.render(scene, camera);
   stat.renderMs = performance.now() - r0;
   stat.frameMs = elapsed * 1000;
@@ -1604,7 +1658,7 @@ function setupSettings() {
   try {
     saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
   } catch {}
-  const cfg = { ...defaults, ...(physics.tuned?{}:saved), pressure: prefs.psi, spring: defaults.spring };
+  const cfg = { ...defaults, ...(physics.tuned ? {} : saved), pressure: prefs.psi, spring: defaults.spring };
   const fields = {
     mass: ['mass', 600, 3500, 50],
     spring: ['spring', 10000, 100000, 1000],
@@ -1632,7 +1686,7 @@ function setupSettings() {
       }
     }
     try {
-      if(!physics.tuned)localStorage.setItem(storageKey, JSON.stringify(cfg));
+      if (!physics.tuned) localStorage.setItem(storageKey, JSON.stringify(cfg));
     } catch {}
     for (const [id, [key]] of Object.entries(fields)) {
       $(`#${id}Val`).textContent = Number(cfg[key]).toFixed(key === 'steering' || key === 'grip' ? 2 : 0);
@@ -1664,7 +1718,9 @@ function setupSettings() {
   $('#import').onchange = async (e) => {
     try {
       const data = JSON.parse(await e.target.files[0].text());
-      for (const key of Object.keys(defaults)) if (Number.isFinite(data[key]) && data[key]>=fields[key][1] && data[key]<=fields[key][2]) cfg[key] = data[key];
+      for (const key of Object.keys(defaults))
+        if (Number.isFinite(data[key]) && data[key] >= fields[key][1] && data[key] <= fields[key][2])
+          cfg[key] = data[key];
       apply();
     } catch {
       alert('Invalid vehicle config JSON');

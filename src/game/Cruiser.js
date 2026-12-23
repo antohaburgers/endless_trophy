@@ -121,7 +121,7 @@ export function cruiser(P) {
   box(trim, 0.365, 2.27, 1.39, 0.425, 0.255, 0.069);
   root.add(bake());
   const R = P.tire.radius,
-    W = P.tire.width;
+    W = P.tire.width, rim=P.tire.rimRadius;
   tube(rubber, 0, 0, 0, R - 0.024, W - 0.065, half);
   for (let i = 0; i < 28; i++) {
     const a = (i * 2 * pi) / 28;
@@ -141,17 +141,17 @@ export function cruiser(P) {
   }
   for (const d of [-1, 1]) {
     const lip = d * (W * 0.5 + 0.012);
-    add(new T.RingGeometry(0.21, R - 0.044, 28), rubber, (d * W) / 2, 0, 0, 0, d * half);
+    add(new T.RingGeometry(rim+.005, R - 0.044, 28), rubber, (d * W) / 2, 0, 0, 0, d * half);
     add(new T.CylinderGeometry(R - 0.044, R - 0.044, 0.04, 28, 1, true), rubber, d * 0.115, 0, 0, 0, 0, half);
     add(
-      new T.CylinderGeometry(0.21, 0.21, 0.073, 24, 1, true).rotateZ(half).scale(-1, 1, 1),
+      new T.CylinderGeometry(rim+.005,rim+.005, 0.073, 24, 1, true).rotateZ(half).scale(-1, 1, 1),
       0xc6cfd0,
       d * 0.108,
       0,
       0,
     );
-    tube(0x283137, d * 0.109, 0, 0, 0.203, 0.013, half);
-    add(new T.TorusGeometry(0.207, 0.018, 6, 28), 0xeff4f4, lip, 0, 0, 0, half);
+    tube(0x283137, d * 0.109, 0, 0, rim-.002, 0.013, half);
+    add(new T.TorusGeometry(rim+.002, 0.018, 6, 28), 0xeff4f4, lip, 0, 0, 0, half);
     tube(steel, d * 0.138, 0, 0, 0.087, 0.03, half);
     tube(trim, d * 0.16, 0, 0, 0.05, 0.034, half);
     tube(0xc2c8cb, d * 0.178, 0, 0, 0.036, 0.009, half);

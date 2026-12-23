@@ -1,0 +1,18 @@
+{"dry":true,"name":"Jimny Scout","id":null,"cable":false,"side":0,"flip":false,"dist":21.003,"x":0.036,"up":1,"kmh":30.562,"sink":0,"kN":0,"ms95":3.998,"soil":0}
+{"dry":true,"name":"Jimny Rotary","id":null,"cable":false,"side":0,"flip":false,"dist":71.174,"x":1.987,"up":0.998,"kmh":77.814,"sink":0,"kN":0,"ms95":2.609,"soil":0.001}
+{"dry":true,"name":"Jimny V8 Extreme","id":null,"cable":false,"side":0,"flip":false,"dist":89.555,"x":1.141,"up":0.995,"kmh":94.42,"sink":0,"kN":0,"ms95":1.309,"soil":0}
+{"dry":true,"name":"LC76 Expedition","id":null,"cable":false,"side":0,"flip":false,"dist":41.931,"x":0.671,"up":0.998,"kmh":46.939,"sink":0,"kN":0,"ms95":1.704,"soil":0}
+{"dry":true,"name":"LC76 Heavy Diesel","id":null,"cable":false,"side":0,"flip":false,"dist":34.242,"x":0.428,"up":0.997,"kmh":39.257,"sink":0,"kN":0,"ms95":1.807,"soil":0}
+{"dry":true,"name":"Hilux Monster Crawler","id":null,"cable":false,"side":0,"flip":false,"dist":39.475,"x":0.672,"up":0.988,"kmh":44.78,"sink":0,"kN":0,"ms95":1.768,"soil":0}
+{"dry":true,"name":"Hilux KamAZ Experiment","id":null,"cable":false,"side":0,"flip":false,"dist":35.303,"x":0.448,"up":0.993,"kmh":38.436,"sink":0,"kN":0,"ms95":1.067,"soil":0}
+{"dry":false,"name":"lc","id":8,"cable":false,"side":0,"flip":false,"dist":29.006,"x":0.023,"up":1,"kmh":11.395,"sink":0.027,"kN":0,"ms95":7.66,"soil":0.405}
+{"dry":false,"name":"lc","id":9,"cable":false,"side":0,"flip":false,"dist":29.006,"x":0,"up":1,"kmh":11.423,"sink":0.086,"kN":0,"ms95":9.024,"soil":0.505}
+{"dry":false,"name":"lc","id":10,"cable":false,"side":0,"flip":false,"dist":0.099,"x":-0.023,"up":0.998,"kmh":0.756,"sink":0.228,"kN":0,"ms95":9.563,"soil":0.276}
+{"dry":false,"name":"lc","id":11,"cable":false,"side":0,"flip":false,"dist":0.003,"x":-0.017,"up":0.998,"kmh":0.289,"sink":0.349,"kN":0,"ms95":7.674,"soil":0.297}
+{"dry":false,"name":"lc","id":11,"cable":true,"side":0,"flip":false,"dist":2.93,"x":0.14,"up":0.999,"kmh":2.095,"sink":0.369,"kN":10.932,"ms95":7.271,"soil":0.371}
+{"dry":false,"name":"lc","id":17,"cable":true,"side":0,"flip":false,"dist":25.23,"x":8.048,"up":0.744,"kmh":14.837,"sink":0,"kN":36.416,"ms95":4.224,"soil":0.002}
+{"dry":true,"name":"lc","id":16,"cable":true,"side":0,"flip":false,"dist":25.044,"x":7.548,"up":0.996,"kmh":13.614,"sink":0,"kN":16.073,"ms95":2.517,"soil":0.001}
+{"dry":false,"name":"lc","id":11,"cable":true,"side":3,"flip":false,"dist":3.013,"x":0.31,"up":0.992,"kmh":2.074,"sink":0.391,"kN":14.401,"ms95":7.912,"soil":0.372}
+{"dry":true,"name":"lc","id":24,"cable":true,"side":3,"flip":true,"dist":1.594,"x":9.299,"up":0.986,"kmh":1.789,"sink":0,"kN":16.038,"ms95":1.673,"soil":0.001}
+{"dry":true,"name":"lc","id":11,"cable":true,"side":1,"flip":false,"dist":-3.099,"x":1.678,"up":0.983,"kmh":0.289,"sink":0.336,"kN":40.26,"ms95":7.151,"soil":0.26}
+{"dry":true,"name":"lc","id":24,"cable":true,"side":2,"flip":true,"dist":-0.782,"x":6.921,"up":0.999,"kmh":1.802,"sink":0,"kN":14.453,"ms95":1.863,"soil":0.001}

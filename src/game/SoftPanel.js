@@ -22,6 +22,7 @@ export function fitTyres(P) {
   tyreKey = P.id === 'lc' ? 'et-soft' : 'et-soft-' + P.id;
   const base = {
     ...defaults,
+    belt:P.tire.belt??1,rim:P.tire.rim??.62,
     psi: P.tire.pressure,
     damp: P.tire.damping,
     stiff: P.tire.kScale ?? defaults.stiff,
