@@ -13,8 +13,8 @@ export function config(raw) {
   let p=0;
   const events=intervals.map((d,i)=>{const e={phase:p,bank:v?((order[i]+1)&1):(rotary?(i&1):0),cylinder:order[i]}; p+=d/sum;return e;});
   return {rotary,v,n,events, diesel:raw.fuel==='diesel',turbo:!!raw.turbo,
-   liters:between(raw.liters,.25,18,2), exhaust:between(raw.exhaust,0,1,.5),
-   idle:between(raw.idle,500,1800,850),redline:between(raw.redline,1800,11000,7000),
+   liters:between(raw.liters,.2,20,2), exhaust:between(raw.exhaust,0,1,.5),
+   idle:between(raw.idle,500,1800,850),redline:between(raw.redline,1800,12000,7000),
    pipe:[0,1,2].map((i)=>between(raw.pipe?.[i],45,1800,[95,240,720][i])),
    shape:[0,1,2,3].map((i)=>between(raw.shape?.[i],0,1,[.25,.5,.15,.15][i]))};
 }

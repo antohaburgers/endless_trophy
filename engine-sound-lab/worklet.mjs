@@ -7,7 +7,7 @@ class Lab extends AudioWorkletProcessor {
   };
  }
  static get parameterDescriptors(){
-  return [['rpm',850,0,11000],['throttle',0,0,1],['load',0,0,1],['boost',0,0,1.8],['running',0,0,1]]
+  return [['rpm',850,0,12000],['throttle',0,0,1],['load',0,0,1],['boost',0,0,1.8],['running',0,0,1]]
    .map(([name,defaultValue,minValue,maxValue])=>({name,defaultValue,minValue,maxValue,automationRate:'k-rate'}));
  }
  process(_,out,p){
@@ -16,9 +16,9 @@ class Lab extends AudioWorkletProcessor {
    if(!run&&this.level<.00015){this.level=0;this.old=null;this.mix=1;a.fill(0);return true;}
    for(let i=0;i<a.length;i++){
     this.level+=(run-this.level)*.0019;
-    let s=this.v.sample(clamp(rpm,0,11000),thr,load,boost);
+    let s=this.v.sample(clamp(rpm,0,12000),thr,load,boost);
     if(this.old){
-     const o=this.old.sample(clamp(rpm,0,11000),thr,load,boost);
+     const o=this.old.sample(clamp(rpm,0,12000),thr,load,boost);
      this.mix=Math.min(1,this.mix+1/(sampleRate*.095));s=o+(s-o)*this.mix;
      if(this.mix===1)this.old=null;
     }

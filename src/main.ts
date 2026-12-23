@@ -1,3 +1,5 @@
+import labEngineUrl from '../engine-sound-lab/worklet.mjs?worker&url';
+import { vehicleEngine } from './audio/vehicle-engine-sound.mjs';
 import { Exploration } from './game/Exploration.js';
 import { showCompass } from './game/FlagCompass.js';
 import {current as applyCurrent} from './game/Current.js';
@@ -463,38 +465,20 @@ function createControls() {
 let controls;
 function makeAudio() {
   let ctx,
-    node,
-    params,
+    engineSound,
+    ready,
     noise,
     filter,
-    out,
     squelch,
     band,
     bubble = 0,
     lastDepth = 0;
-  return {
-    mute() {
-      ctx?.suspend().catch(() => {});
-    },
-    async unlock() {
-      if (paused || !$('#soundOn').checked) return;
-      if (ctx) {
-        if (ctx.state === 'suspended') await ctx.resume();
-        return;
-      }
-      const C = window.AudioContext || window.webkitAudioContext;
-      if (!C) return;
-      ctx = new C();
-      await ctx.audioWorklet.addModule(new URL('./audio/engine-worklet.js', import.meta.url));
-      node = new AudioWorkletNode(ctx, 'engine-v8', {
-        numberOfInputs: 0,
-        numberOfOutputs: 1,
-        outputChannelCount: [2],
-      });
-      params = node.parameters;
-      out = ctx.createGain();
-      out.gain.value = 0.18 * prefs.master * prefs.engine;
-      node.connect(out).connect(ctx.destination);
+  async function init() {
+    const next = await vehicleEngine(ctx, ctx.destination, {
+      labURL: labEngineUrl,
+      legacyURL: new URL('./audio/engine-worklet.js', import.meta.url),
+      onFallback: (err, available) => console.warn(available ? 'Engine Lab audio: using legacy sound' : 'Engine Lab audio failed', err),
+    });
       const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = buf.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -514,14 +498,28 @@ function makeAudio() {
       squelch.gain.value = 0;
       src.connect(band).connect(squelch).connect(ctx.destination);
       src.start();
-      await ctx.resume();
-      if (paused) ctx.suspend();
+    engineSound = next;
+  }
+  return {
+    mute() {
+      ctx?.suspend().catch(() => {});
+    },
+    async unlock() {
+      if (paused || !$('#soundOn').checked) return;
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return;
+      ctx ??= new C();
+      // Resume inside the gesture, before loading modules. Share initialization
+      // between touch, Start and unpause to avoid duplicate audio graphs.
+      const resumed = ctx.state === 'running' ? Promise.resolve() : ctx.resume();
+      if (!ready) ready = init().catch((error) => { ready = null; throw error; });
+      await Promise.all([resumed, ready]);
+      if (paused || !$('#soundOn').checked) await ctx.suspend();
     },
     update() {
-      if (!params) return;
+      if (!engineSound || !$('#soundOn').checked) return;
       const s = vehicle.wheels.find((w) => w.contact)?.surf;
       const time = ctx.currentTime;
-      out.gain.setTargetAtTime(0.18 * prefs.master * prefs.engine, time, 0.04);
       let depth = 0,
         spin = 0,
         slip = 0,
@@ -560,17 +558,9 @@ function makeAudio() {
         0.08,
       );
       filter.frequency.setTargetAtTime(splash ? 2600 : s?.mud ? 330 : 510 + speed * 520, ctx.currentTime, 0.1);
-      const d = vehicle.drivetrain;
-      if (node.profile !== physics) {
-        node.profile = physics;
-        node.port.postMessage(physics.profile.sound);
-      }
-      params.get('rpm').setTargetAtTime(d.rpm || 0, ctx.currentTime, 0.04);
-      params.get('load').setTargetAtTime(clamp(d.load || 0, 0, 1), ctx.currentTime, 0.05);
-      params.get('throttle').setTargetAtTime(d.thr || 0, ctx.currentTime, 0.04);
-      params.get('running').setTargetAtTime(d.running ? 1 : 0, ctx.currentTime, 0.08);
-      params.get('starter').setTargetAtTime(d.cranking ? 1 : 0, ctx.currentTime, 0.03);
+      engineSound.tick(physics, vehicle.drivetrain, prefs.master * prefs.engine);
     },
+
   };
 }
 const audio = makeAudio();
@@ -1369,6 +1359,7 @@ function bindUI() {
     box.checked = localStorage.getItem(id) !== 'off';
     box.onchange = () => {
       if (id === 'buttonsOn') document.body.classList.toggle('noTouch', !box.checked);
+      if (id === 'soundOn') { if (box.checked) ensureAudio(); else audio.mute(); }
       localStorage.setItem(id, box.checked ? 'on' : 'off');
     };
     box.onchange();
