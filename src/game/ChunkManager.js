@@ -1,3 +1,5 @@
+import { applyExploration } from './Exploration.js';
+import { addFlags } from './FlagMesh.js';
 import { bakeTerrain, surfaceNames, terrainIndices } from './TerrainBake.js';
 import { naturalPlan } from './NaturalWorld.js';
 import { climate } from './Biomes.js';
@@ -25,16 +27,18 @@ export class ChunkManager {
     course = null,
     travel = false,
     natural = false,
+    exploration = null,
     legacyCenter = null,
     onSurfaceCount = null,
   }) {
-    Object.assign(this, { course, travel, legacyCenter });
+    Object.assign(this, { course, travel, legacyCenter, exploration });
     this.halfWidth = natural ? 150 : 25;
     this.natural = natural;
     this.cache = new Map();
     this.requested = null;
     if (natural && typeof Worker !== 'undefined') {
       this.worker = new Worker(new URL('./biomes/worker.js', import.meta.url), { type: 'module' });
+      if (exploration) this.worker.postMessage({ region: { bins: exploration.bins, samples: exploration.samples, spawn: exploration.spawn } });
       this.worker.onmessage = ({ data }) => {
         if (!this.chunks.has(data.index)) this.remember(data.index, { ...data, indices: terrainIndices });
         this.requested = null;
@@ -89,6 +93,10 @@ export class ChunkManager {
         depthWrite: false,
       }),
     };
+    if(exploration){
+      this.colors.flagPole=new THREE.MeshBasicMaterial({color:0x725642});
+      this.colors.flagCloth=new THREE.MeshBasicMaterial({color:0xffba20,side:THREE.DoubleSide});
+    }
     this.rockGeo = new THREE.IcosahedronGeometry(1, 1);
     const pos = this.rockGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -145,6 +153,7 @@ export class ChunkManager {
     const plan = this.natural
       ? naturalPlan(this.seed, index, this.cache.get(index)?.field)
       : makeChunkPlan(this.seed, index, { travel: this.travel && !legacy });
+    if (this.exploration) applyExploration(plan,this.exploration);
     if (this.course && index === 3) this.course(plan);
     const data = this.cache.get(index) ?? (yield* bakeTerrain(plan));
     if (this.natural) this.remember(index, { ...data, field: plan.field });
@@ -313,6 +322,7 @@ export class ChunkManager {
       water.position.set(0, 0.34, plan.riverZ);
       group.add(water);
     }
+    if(this.exploration) addFlags({plan,group,index},this.exploration,this.colors);
     this.root.add(group);
     this.chunks.set(index, { index, soil, plan, group, body, terrainCollider, centerZ, colliderHandles });
     if (this.onSurfaceCount) this.onSurfaceCount(this.colliderMap.size);

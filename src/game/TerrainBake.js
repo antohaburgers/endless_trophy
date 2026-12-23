@@ -47,12 +47,13 @@ function* bakeWings(plan) {
     rgb = [],
     faces = [];
   // The inside edge shares every central mesh vertex. Beyond it use 5 m triangles.
+  const columns=plan.exploration?100:25;
   for (const sign of [-1, 1]) {
     let previous = [];
-    for (let col = 0; col <= 25; col++) {
+    for (let col = 0; col <= columns; col++) {
       if (col % 4 === 0) yield;
-      const x = sign * (25 + 5 * col),
-        step = col === 0 ? 0.5 : 5,
+      const x = sign * (25 + 125 * col / columns),
+        step = col === 0 ? 0.5 : plan.exploration ? 1 : 5,
         row = [];
       for (let j = 0; j <= 60 / step; j++) {
         const z = 30 - j * step,

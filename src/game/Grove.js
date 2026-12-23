@@ -14,7 +14,7 @@ export function terrainColor(plan, x, z, h, n) {
     bank = riverZ !== null && Math.abs(z - riverZ) < plan.span / 2 + 1;
   color.set(moss > 0.3 ? 0x94ae4e : 0x84a449);
   if (Math.abs(x) > 8) color.lerp(new T.Color(0x456c42), Math.min(1, (Math.abs(x) - 8) / 4));
-  if (d < (type === 'field' ? 0.76 : w) + 0.2 * wave) {
+  if (d < (!plan.exploration && type === 'field' ? 0.76 : w) + 0.2 * wave) {
     color.set(d > w - 0.31 ? 0xb19a54 : 0xd6a46b);
     color.lerp(new T.Color(0x985c36), 0.75 * Math.max(0, 1 - Math.abs(d - 0.8) / 0.48));
     if (d < 0.32 && moss > 0.3) color.set(0xc5ae66);
@@ -158,7 +158,7 @@ export function decorate(group, plan) {
     if (plan.riverAt?.(x,z,y)) continue;
     const d = plan.near(x, z).d;
     if (riverZ !== null && Math.abs(z - riverZ) < plan.span / 2 + 1) continue;
-    if (d < (type === 'field' ? 0.78 : 2.2) || i % 6 === 0) {
+    if (d < (plan.exploration ? plan.near(x,z).w : type === 'field' ? 0.78 : 2.2) || i % 6 === 0) {
       const a = (0.025 + rand() * 0.099) * (type === 'rocky' ? 1.7 : 1);
       put('r', i % 3 ? 0x9f815d : 0xf0cb92, x, y + 0.01, z, a, a * 0.42, a * 0.76);
     } else if (i % 4 === 0) {

@@ -1,7 +1,12 @@
+import { applyExploration, Exploration } from '../Exploration.js';
 import { naturalPlan } from '../NaturalWorld.js';
 import { bakeTerrain } from '../TerrainBake.js';
-self.onmessage = ({ data: { seed, index } }) => {
+let region;
+self.onmessage = ({data: message}) => {
+  if(message.region){region=Object.assign(Object.create(Exploration.prototype),message.region);return;}
+  const {seed,index}=message;
   const plan = naturalPlan(seed, index);
+  if(region)applyExploration(plan,region);
   const steps = bakeTerrain(plan);
   let result;
   do {

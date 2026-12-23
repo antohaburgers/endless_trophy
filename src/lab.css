@@ -917,3 +917,10 @@ body.menu :is(#rigging, #anchors) {
 #bench #category {
   max-width: 100%;
 }
+
+#flagCompass{position:fixed;top:calc(env(safe-area-inset-top) + 66px);left:50%;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:6px;background:#10221dcc;color:#fff2ce;border-radius:5px;padding:3px 7px;font:600 11px system-ui;pointer-events:none}
+#flagCompass[hidden],body.menu #flagCompass{display:none}
+#flagCompass div{position:relative;width:112px;height:21px;background:linear-gradient(to right,transparent 49%,#fff5 50%,transparent 51%)}
+#flagCompass span,#flagCompass i{position:absolute;transform:translateX(-50%)}
+#flagCompass i{bottom:-2px;color:#ffbe32;font-style:normal}
+#flagCompass b{white-space:nowrap;font-variant-numeric:tabular-nums}

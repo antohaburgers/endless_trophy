@@ -1,3 +1,5 @@
+import { Exploration } from './game/Exploration.js';
+import { showCompass } from './game/FlagCompass.js';
 import {current as applyCurrent} from './game/Current.js';
 import { wash, collect, coat } from './game/Grime.js';
 import { rescue, localReset } from './game/Recovery.js';
@@ -962,7 +964,7 @@ function startWorld(mode, saved = null) {
     yardStart = null;
   }
   if (saved) config = kit(saved.config?.id, saved.config);
-  const legacy = saved && ![4,8,9].includes(saved.generator);
+  const legacy = saved && ![4,8,9,11].includes(saved.generator);
   if (legacy) {
     try {
       if (!localStorage.getItem('et-backup-v03')) localStorage.setItem('et-backup-v03', JSON.stringify(saved));
@@ -983,12 +985,14 @@ function startWorld(mode, saved = null) {
       : resuming
         ? saved.seed
         : comparisonWorld ? comparisonSeed : (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+  const exploration = mode==='journey' && (resuming ? saved.generator===11 : comparisonWorld!=='legacy')
+    ? new Exploration(seed,saved?.flags) : null;
   const distance =
     testIndex !== null
       ? testIndex * 60 - (station === null ? 25 : station === 7 ? 23 : 16)
       : resuming
         ? saved.distance || 0
-        : 0;
+        : -(exploration?.spawn.z ?? 0);
   const storedOrigin = resuming ? saved.originIndex || 0 : 0;
   const originIndex =
     testIndex !== null ? testIndex : resuming ? Math.floor((distance + 30) / WORLD_CONFIG.chunkLength) : 0;
@@ -1028,8 +1032,9 @@ function startWorld(mode, saved = null) {
       root: worldRoot,
       seed,
       originIndex,
+      exploration,
       history: resuming ? saved.soil || [] : [],
-      natural: mode==="journey" && (resuming ? saved.generator===9 : comparisonWorld!=="legacy"),
+      natural: mode==="journey" && (resuming ? [9,11].includes(saved.generator) : comparisonWorld!=="legacy"),
       travel: mode==="journey", legacyCenter: journey.legacyCenter,
       course: station === null ? null : course(station),
     });
@@ -1084,7 +1089,7 @@ function startWorld(mode, saved = null) {
   $('#readout').textContent = '0 km/h';
   $('#teleport').disabled = mode !== 'lab';
   $('#teleport').hidden = mode !== 'lab';
-  $('.brand span').textContent = mode === 'journey' ? '· FIRST JOURNEY' : '· PHYSICS LAB';
+  $('.brand span').textContent = mode === 'journey' ? '· ENDLESS EXPLORATION' : '· PHYSICS LAB';
   $('#journeyTitle').textContent = mode === 'journey' ? 'ЛЕСНОЕ ПУТЕШЕСТВИЕ' : 'ИСПЫТАТЕЛЬНЫЙ ПОЛИГОН';
   $('#labToggle').textContent = mode === 'journey' ? 'ПОЛИГОН' : 'ПУТЕШЕСТВИЕ';
   $('#pauseLayer').hidden = true;
@@ -1112,7 +1117,8 @@ function saveProgress(force = false) {
   if (!force && Math.abs(distance - (journey.lastSavedDistance ?? -1e9)) < 1.5) return;
   journey.lastSavedDistance = distance;
   saveManager.save({
-    generator: chunkManager.natural ? 9 : 8, legacyCenter: journey.legacyCenter,
+    flags: chunkManager.exploration ? [...chunkManager.exploration.collected] : undefined,
+    generator: chunkManager.exploration ? 11 : chunkManager.natural ? 9 : 8, legacyCenter: journey.legacyCenter,
     soil: chunkManager.snapshot(),
     config,
     stats: journey.stats,
@@ -1423,7 +1429,7 @@ function bindUI() {
   quality.addEventListener('change', () => setQuality(quality.value));
 }
 async function main() {
-  $('#versionLabel').textContent = 'v0.9 · ' + APP_VERSION.slice(0, 9);
+  $('#versionLabel').textContent = 'v0.11 · ' + APP_VERSION.slice(0, 9);
   try {
     const lastKit = JSON.parse(localStorage.getItem('et-kit') || '{}');
     config = kit(lastKit.id, lastKit);
@@ -1588,6 +1594,16 @@ function frame(now) {
     }
     camera.lookAt(target);
   }
+  const region = !title && !preview && gameMode==='journey' && chunkManager?.exploration;
+  if(region && !paused && now >= (journey.nextFlagUpdate || 0)){
+    journey.nextFlagUpdate=now+250;
+    if(region.updateFlags(vehicle.pos.x,30+currentDistance())){
+      for(const c of chunkManager.chunks.values())
+        for(const f of c.group.userData.flags || []) f.mesh.visible=!region.collected.has(f.id);
+      saveProgress(true);
+    }
+  }
+  showCompass(region,camera,vehicle.pos.x,region ? 30+currentDistance() : 0);
   sun.position.copy(vehicle.pos).add(new THREE.Vector3(-12, 19, 7));
   sun.target.position.copy(vehicle.pos);
   if (chunkManager) {
