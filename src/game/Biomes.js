@@ -29,9 +29,9 @@ export function describe(type, difficulty, random) {
 
 const choices = [
   ['forest','glade','hills'],
-  ['logs','wash','scour','narrow','fork','rocky','climb','mud'],
-  ['haul','bank','narrow','crag','climb','stairs','river'],
-  ['bank','narrow','climb','crag'],
+  ['logs','wash','scour','narrow','fork','rocky','climb','mud','pond','haul'],
+  ['haul','bank','narrow','crag','climb','stairs','river','bog','deep','mire','pond'],
+  ['bank','narrow','climb','crag','bog','deep','haul'],
 ];
 // Only the elevated pass is a linked sequence. The spare slots can be sampled
 // independently in either travel direction without carrying RNG state.

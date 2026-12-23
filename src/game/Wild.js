@@ -1,3 +1,4 @@
+import {wetlands} from './Wetlands.js';
 import {labels} from './Biomes.js';
 const {abs,sin,cos,exp,min,max,tan,PI}=Math;
 const rad=PI/180;
@@ -78,5 +79,6 @@ export function wild(plan,spec,lab=false){
       rocks.push({x:main(z)+1.55*sin(i*3.7+p),z,radius:.16+.12*cos(i),sunk:.27});
     }
   }
+  if(['haul','pond','deep','bog','mire'].includes(type))return wetlands(plan);
   return plan;
 }

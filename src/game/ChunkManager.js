@@ -5,6 +5,8 @@ import { makeChunkPlan, WORLD_CONFIG } from './WorldGenerator.js';
 
 import { decorate, terrainColor } from './Grove.js';
 const DUMMY = new THREE.Object3D();
+const submerged = {...SURFACES.rock,name:'Water',mu:.46,crr:.038};
+const peat = {...SURFACES.mud,name:'Water'};
 export class ChunkManager {
   constructor({
     THREE: Three = THREE,
@@ -41,6 +43,8 @@ export class ChunkManager {
         depthWrite: false,
       }),
       rock: new THREE.MeshStandardMaterial({ flatShading: true, color: 0x887e71, roughness: 1 }),
+      peat:new THREE.MeshStandardMaterial({color:0x668241,roughness:.36,transparent:true,opacity:.91}),
+      silt:new THREE.MeshStandardMaterial({color:0x896348,roughness:.3,transparent:true,opacity:.9}),
       pool: new THREE.MeshStandardMaterial({
         color: 0x658c83,
         roughness: 0.23,
@@ -105,7 +109,9 @@ export class ChunkManager {
         vertices[i * 3 + 2] = z;
         const surface = plan.surface(x, z, h, n);
         samples[i] = SURFACES[surface];
-        wet[i] = +(surface === 'mud');
+        const soft=surface==='mud'||(surface==='water'&&plan.soilAt&&plan.muddy(x,z,n));
+        if(surface==='water'&&plan.spec)samples[i]=soft?peat:submerged;
+        wet[i] = +!!soft;
         terrainColor(plan, x, z, h, n).toArray(colors, i * 3);
       }
     }
@@ -219,9 +225,9 @@ export class ChunkManager {
       this.colliderSurface.set(col.handle, SURFACES.wood);
     }
     for (const pool of plan.pools) {
-      const disk = new T.Mesh(new T.CircleGeometry(1, 24), this.colors.pool);
+      const disk = new T.Mesh(new T.CircleGeometry(1, 24), pool.peat?this.colors.peat:pool.depth?this.colors.silt:this.colors.pool);
       disk.rotation.x = -Math.PI / 2;
-      disk.scale.set(pool.rx * 0.81, pool.rz * 0.81, 1);
+      disk.scale.set(pool.rx * (pool.depth?1:.81), pool.rz * (pool.depth?1:.81), 1);
       disk.position.set(pool.x, pool.y, pool.z);
       group.add(disk);
     }

@@ -26,6 +26,8 @@ export function terrainColor(plan, x, z, h, n) {
   )
     color.set(d > 1.93 ? 0x948874 : 0xc7ac89);
   if (wet) color.set(Math.abs(d - 0.8) < 0.32 ? 0x573c31 : 0x886044);
+  if(type==='bog'&&d<5.6&&Math.abs(z)<14)color.set(wet?(moss>0?0x46472b:0x655b36):0x7d9839);
+  if(type==='haul'&&wet)color.set(d>.55&&d<1.31?0x442f25:0x835131);
   if (type === 'wash' && d < 2.5) {
     const a = n.dx * (0.6 + 0.26 * Math.sin(plan.phase));
     color.multiplyScalar(
@@ -127,6 +129,19 @@ export function decorate(group, plan) {
       const x = side * (22 + rand() * 2),
         z = rand() * 56 - 28;
       put('r', j % 2 ? 0x868477 : 0x666e64, x, H(x, z), z, 1.14, 1.24 + rand(), 1.58, 0.12);
+    }
+  }
+  if(type==='bog'){
+    const a=plan.pools[0];
+    for(let i=0;i<380;i++){
+      const angle=rand()*6.283, r=rand()**.36;
+      const x=a.x+r*a.rx*Math.sin(angle), z=a.z+r*a.rz*Math.cos(angle), y=H(x,z);
+      if(r>.8 || y>a.y){
+        const h=.55+rand()*.78;
+        put('g',i%2?0x65772c:0x889533,x,y+h*.45,z,.074,h,.058,0,.17);
+        if(i%4===0)put('t',0x66371c,x,y+h*.93,z,.034,.22,.034);
+      }else if(Math.sin(x+z)>.12)
+        put('b',i%2?0x93af39:0xacc94a,x,a.y+.018,z,.19,.018,.13);
     }
   }
   for (let i = 0; i < 480; i++) {
