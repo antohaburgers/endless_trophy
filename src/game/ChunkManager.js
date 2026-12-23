@@ -14,10 +14,10 @@ export class ChunkManager {
     seed = 1,
     originIndex = 0,
     history = [],
-    course = null,
+    course = null, travel = false, legacyBlock = null,
     onSurfaceCount = null,
   }) {
-    this.course = course;
+    Object.assign(this,{course,travel,legacyBlock});
     this.history = new Map(history);
     this.THREE = Three;
     this.RAPIER = RAPIER;
@@ -83,7 +83,7 @@ export class ChunkManager {
   }
 
   *bake(index) {
-    const plan = makeChunkPlan(this.seed, index);
+    const plan = makeChunkPlan(this.seed, index,{travel:this.travel && this.legacyBlock!==Math.floor(index/20)});
     if (this.course && index === 3) this.course(plan);
     const nx = WORLD_CONFIG.gridX,
       nz = WORLD_CONFIG.gridZ;

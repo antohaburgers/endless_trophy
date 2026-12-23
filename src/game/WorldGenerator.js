@@ -1,3 +1,5 @@
+import {describe, labels, segment} from './Biomes.js';
+import {wild} from './Wild.js';
 import { makeSimplex2D, mulberry32, smoothstep } from '../world/noise.js';
 
 export const WORLD_CONFIG = Object.freeze({
@@ -152,6 +154,7 @@ function hairpins(sign) {
   return { nearest, line };
 }
 export function makeChunkPlan(seed, index, options = {}) {
+  if(options.travel)options=segment(seed,index,unitHash);
   const slot = mod(index, 20),
     rnd = mulberry32(hash(seed, index, 91)),
     type = options.type ?? rhythm[slot],
@@ -322,6 +325,7 @@ export function makeChunkPlan(seed, index, options = {}) {
       rocks.push({ x, z, radius, sunk: 0.5 });
     }
   }
+
   for (let i = 0; i < 140 && trees.length < (type === 'glade' ? 20 : 46); i++) {
     const x = rnd() * 43 - 21.5,
       z = rnd() * 56 - 28;
@@ -338,7 +342,7 @@ export function makeChunkPlan(seed, index, options = {}) {
       z = rnd() * 54 - 27;
     if (near(x, z).d > 4) rocks.push({ x, z, radius: 0.45 + rnd() * 0.76, sunk: 0.24 });
   }
-  return {
+  const plan = {
     seed,
     index,
     type,
@@ -358,6 +362,11 @@ export function makeChunkPlan(seed, index, options = {}) {
     muddy,
     surface,
   };
+  if(labels[type] && type!=='river'){
+    const spec={...describe(type,difficulty,mulberry32(hash(seed,index,214))),...options};
+    return wild(plan,spec,options.straight);
+  }
+  return plan;
 }
 // Conservative centreline screening, followed by solver runs in tools/drive.mjs.
 export function validateChunkPlan(p) {

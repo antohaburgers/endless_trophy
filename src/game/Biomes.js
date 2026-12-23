@@ -26,3 +26,31 @@ export function describe(type, difficulty, random) {
     width:[4.3,2.8,2.2,1.8][difficulty]+random()*[0,.7,.6,.4][difficulty],
     direction:random()<.5?-1:1, rough:random()<.5, flooded:random()<.55};
 }
+
+const choices = [
+  ['forest','glade','hills'],
+  ['logs','wash','scour','narrow','fork','rocky','climb','mud'],
+  ['haul','bank','narrow','crag','climb','stairs','river'],
+  ['bank','narrow','climb','crag'],
+];
+// Only the elevated pass is a linked sequence. The spare slots can be sampled
+// independently in either travel direction without carrying RNG state.
+export function segment(seed,index,unit) {
+  if(index===0)return {type:'forest',difficulty:0};
+  const slot=((index%20)+20)%20;
+  const raw=i=>{
+    const roll=unit(seed,i,131);
+    const difficulty=roll<.25?0:roll<.6?1:roll<.9?2:3;
+    const pool=choices[difficulty];
+    return {difficulty,type:pool[Math.floor(unit(seed,i,132)*pool.length)]};
+  };
+  if(slot>=7 && slot<=9 && unit(seed,index-slot,133)<.38)
+    return {type:['snake','ledge','descent'][slot-7],difficulty:[2,1,2][slot-7]};
+  const current=raw(index), previous=raw(index-1);
+  if(current.difficulty===3 && previous.difficulty===3)return {type:'glade',difficulty:0};
+  if(current.type===previous.type){
+    const pool=choices[current.difficulty];
+    current.type=pool[(pool.indexOf(current.type)+1)%pool.length];
+  }
+  return current;
+}

@@ -952,7 +952,7 @@ function startWorld(mode, saved = null) {
     yardStart = null;
   }
   if (saved) config = kit(saved.config?.id, saved.config);
-  const legacy = saved && saved.generator !== 4;
+  const legacy = saved && ![4,8].includes(saved.generator);
   if (legacy) {
     try {
       if (!localStorage.getItem('et-backup-v03')) localStorage.setItem('et-backup-v03', JSON.stringify(saved));
@@ -991,6 +991,7 @@ function startWorld(mode, saved = null) {
         }
       : null;
   journey = {
+    legacyBlock: saved?.generator===4?Math.floor((distance+30)/1200):saved?.legacyBlock??null,
     seed,
     distance,
     progress: Math.max(0, resuming ? saved.progress || distance : distance),
@@ -1018,6 +1019,7 @@ function startWorld(mode, saved = null) {
       seed,
       originIndex,
       history: resuming ? saved.soil || [] : [],
+      travel: mode==="journey", legacyBlock: journey.legacyBlock,
       course: station === null ? null : course(station),
     });
     chunkManager.update(distance);
@@ -1095,7 +1097,7 @@ function saveProgress(force = false) {
   if (!force && Math.abs(distance - (journey.lastSavedDistance ?? -1e9)) < 1.5) return;
   journey.lastSavedDistance = distance;
   saveManager.save({
-    generator: 4,
+    generator: 8, legacyBlock: journey.legacyBlock,
     soil: chunkManager.snapshot(),
     config,
     stats: journey.stats,
