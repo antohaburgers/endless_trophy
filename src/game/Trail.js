@@ -72,10 +72,12 @@ export function trail(root) {
             origin.copy(w.P).addScaledVector(w.n, 0.04);
             velocity.copy(vehicle.fwd).multiplyScalar(-Math.sign(vehicle.speed) * (0.25 + Math.random() * 0.45))
               .addScaledVector(w.spinAxis, (Math.random() - 0.5) * 0.8);
+            origin.y=vehicle.waterY??origin.y;
+            velocity.x+=vehicle.flow||0;
             velocity.y = 0.55 + Math.random() * 1.05;
-            emit(droplets, origin, velocity, 0.026 + Math.random() * 0.02, 0.25 + Math.random() * 0.12, 0xb9eee2);
+            emit(droplets, origin, velocity, 0.026 + Math.random() * 0.02, 0.25 + Math.random() * 0.12, vehicle.flow?0xb9eee2:0xb89564);
           }
-          continue;
+          if(!w.surf.mud)continue;
         }
         if (!w.surf?.mud || !(w.wetness > 0)) continue;
         const spin = vehicle.drivetrain.w[w.i + 2],

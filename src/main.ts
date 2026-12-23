@@ -1,3 +1,4 @@
+import {current as applyCurrent} from './game/Current.js';
 import { wash, collect, coat } from './game/Grime.js';
 import { rescue, localReset } from './game/Recovery.js';
 let recovery;
@@ -1477,6 +1478,7 @@ function frame(now) {
       recovery.rope.step(vehicle, H);
       vehicle.step(H, controls.input);
       const soilStart = performance.now();
+      applyCurrent(chunkManager,vehicle,H);
       deform(chunkManager, vehicle);
       stat.soilMs += performance.now() - soilStart;
       world.step();
@@ -1599,12 +1601,12 @@ function frame(now) {
       water.onBeforeCompile = (shader) => {
         shader.uniforms.t = water.userData.time;
         shader.vertexShader =
-          'uniform float t; varying float crest;\n' +
+          'attribute float flow; uniform float t; varying float crest;\n' +
           shader.vertexShader.replace(
             '#include <begin_vertex>',
             `
           #include <begin_vertex>
-          crest=sin(position.x*2.-t*3.+sin(position.y*13.))*cos(position.y*8.+t);
+          crest=sin((position.x-t*flow)*2.+sin(position.y*13.))*cos(position.y*8.+t);
           transformed.z+=crest*.029;`,
           );
         shader.fragmentShader =

@@ -109,7 +109,8 @@ export class ChunkManager {
         vertices[i * 3 + 2] = z;
         const surface = plan.surface(x, z, h, n);
         samples[i] = SURFACES[surface];
-        const soft=surface==='mud'||(surface==='water'&&plan.soilAt&&plan.muddy(x,z,n));
+        const soft=(plan.spec&&plan.muddy(x,z,n))||surface==='mud'||(surface==='water'&&plan.soilAt&&plan.muddy(x,z,n));
+        if(soft)samples[i]=SURFACES.mud;
         if(surface==='water'&&plan.spec)samples[i]=soft?peat:submerged;
         wet[i] = +!!soft;
         terrainColor(plan, x, z, h, n).toArray(colors, i * 3);
@@ -244,6 +245,7 @@ export class ChunkManager {
           .lerp(new T.Color(0x4ec4b2), Math.min(1, Math.max(0, (bed + 1.06) * 0.96)))
           .toArray(tones, j * 3);
       }
+      water.geometry.setAttribute('flow',new T.BufferAttribute(new Float32Array(pos.count).fill(plan.flow??1.5),1));
       water.geometry.setAttribute('color', new T.BufferAttribute(tones, 3));
       water.rotation.x = -Math.PI / 2;
       water.position.set(0, 0.34, plan.riverZ);
