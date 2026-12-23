@@ -151,11 +151,11 @@ function hairpins(sign) {
   line.push(points.at(-1));
   return { nearest, line };
 }
-export function makeChunkPlan(seed, index) {
+export function makeChunkPlan(seed, index, options = {}) {
   const slot = mod(index, 20),
     rnd = mulberry32(hash(seed, index, 91)),
-    type = rhythm[slot],
-    difficulty = levels[slot];
+    type = options.type ?? rhythm[slot],
+    difficulty = options.difficulty ?? levels[slot];
   const sign = rnd() < 0.5 ? -1 : 1,
     bend = type === 'jump' ? 0 : (rnd() * 2 - 1) * 3.6,
     phase = rnd() * 6.28;
@@ -176,6 +176,7 @@ export function makeChunkPlan(seed, index) {
   const env = (z) => S(28, 8, Math.abs(z));
   function routeAtZ(z, b = 0) {
     if (snake) return snake.line.reduce((a, p) => (Math.abs(z - p.z) < Math.abs(z - a.z) ? p : a)).x;
+    if(options.straight) return 0;
     const base = primaryX(seed, index, bend, z);
     return base + (type === 'ledge' ? sign * 9 : offsets[b] || 0) * env(z);
   }
