@@ -28,12 +28,27 @@ export class Soil {
     this.tiles = new Map();
     this.dirty = new Set();
     const fixed = [];
+    // Bound the number of independent deformable Rapier patches in broad river valleys.
+    // Remaining ground keeps its wet tyre material and shares the fixed terrain mesh.
+    let selected;
+    if (plan.geography) {
+      const tiles=[];
+      for(let i=0;i<100;i+=5) for(let j=0;j<120;j+=5) {
+        let count=0;
+        for(let a=0;a<=5;a++) for(let b=0;b<=5;b++) count+=wet[(i+a)*stride+j+b];
+        if(count) {
+          const n=plan.near(-25+(i+2.5)*.5,30-(j+2.5)*.5);
+          tiles.push({id:i*stride+j, score:n.d+(36-count)/36});
+        }
+      }
+      selected=new Set(tiles.sort((a,b)=>a.score-b.score).slice(0,40).map(t=>t.id));
+    }
     for (let i = 0; i < 100; i += 5)
       for (let j = 0; j < 120; j += 5) {
         let mutable = false;
         for (let a = 0; a <= 5; a++)
           for (let b = 0; b <= 5; b++) if (wet[(i + a) * stride + j + b]) mutable = true;
-        if (!mutable) {
+        if (!mutable || (selected && !selected.has(i*stride+j))) {
           for (let a = i; a < i + 5; a++)
             for (let b = j; b < j + 5; b++) {
               const k = 6 * (a * 120 + b);
@@ -168,6 +183,10 @@ export class Soil {
       j = (30 - z) / pitch,
       a = Math.round(i),
       b = Math.round(j);
+    if (this.data.plan.geography && !this.tiles.has(key(Math.floor(a/N)*N, Math.floor(b/N)*N))) {
+      w.sink = w.compaction = 0;
+      return;
+    }
     const limit =
       this.data.plan.limit?.(x, z) ??
       (this.data.plan.type === 'mud'

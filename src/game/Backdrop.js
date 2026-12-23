@@ -1,6 +1,6 @@
 import * as T from 'three';
 // Visual continuation of the valley only. Coordinates stay continuous across rebases.
-export function foothills(index) {
+export function foothills(index,width=50,heightAt) {
   const vertices = [],
     colors = [];
   function tri(a, b, c, color) {
@@ -13,8 +13,8 @@ export function foothills(index) {
       const z = j * 3 - 30,
         w = z - index * 60;
       return [
-        s * [23, 32, 41, 57][k],
-        [0, 4, 9, 13][k] + k * (Math.sin(w * 0.17 + s) + Math.sin(w * 0.32 + k)),
+        s * ((width-50)/2+(heightAt ? [25,32,41,57] : [23,32,41,57])[k]),
+        (heightAt?.(s*width/2,z) ?? 0) + [0, 4, 9, 13][k] + k * (Math.sin(w * 0.17 + s) + Math.sin(w * 0.32 + k)),
         z,
       ];
     };

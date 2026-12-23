@@ -44,7 +44,7 @@ export function terrainColor(plan, x, z, h, n) {
 
 export function decorate(group, plan) {
   const sight = (group.userData.sight = []);
-  const edge = (group.userData.edge = foothills(plan.index));
+  const edge = (group.userData.edge = foothills(plan.index,plan.width,plan.width ? plan.heightAt : undefined));
   edge.visible = false;
   group.add(edge);
   const rand = mulberry32(plan.seed ^ Math.imul(plan.index, 51947)),
@@ -60,7 +60,8 @@ export function decorate(group, plan) {
   };
   function put(k, c, x, y, z, w, h, l, rx = 0, rz = 0, ry = rand() * 6.28, isTree = false) {
     if (k === 'r' && w > 1) sight.push({ x, y, z, r: Math.max(w, h, l) * 0.92 + 0.19 });
-    const batch = isTree ? `tree:${k}` : k;
+    const kind = isTree ? `tree:${k}` : k;
+    const batch = plan.width && k!=='f' ? `${kind}@${Math.floor((x+25)/50)}` : kind;
     if (!batches.has(batch)) batches.set(batch, []);
     dummy.position.set(x, y, z);
     dummy.scale.set(w, h, l);
@@ -120,19 +121,20 @@ export function decorate(group, plan) {
   trees.forEach(({ x, z, radius, height }, i) => tree(x, H(x, z), z, height * 0.72, radius, i));
   for (const side of [-1, 1]) {
     for (let j = 0; j < 20; j++) {
+      const margin=(plan.width ?? 50)/2-25;
       const z = j * 3 - 29,
-        x = side * (26 + rand() * 2);
-      put('r', j % 3 ? 0x707765 : 0x99927e, x, 1.4, z, 3.1, 3.6 + rand() * 2, 3.6, 0.14);
-      tree(x, 3.3, z, 5 + rand() * 5, 0.31, j);
-      put('b', 0x496b47, side * 33, 1, z, 8, 6, 7);
+        x = side * (margin + 26 + rand() * 2);
+      put('r', j % 3 ? 0x707765 : 0x99927e, x, (plan.width ? H(x,z) : 0)+1.4, z, 3.1, 3.6 + rand() * 2, 3.6, 0.14);
+      tree(x, (plan.width ? H(x,z) : 0)+3.3, z, 5 + rand() * 5, 0.31, j);
+      put('b', 0x496b47, side * (margin+33), plan.width ? H(x,z)+1 : 1, z, 8, 6, 7);
     }
     for (let j = 0; j < 9; j++) {
-      const x = side * (22 + rand() * 2),
+      const x = side * ((plan.width ?? 50)/2 - 3 + rand() * 2),
         z = rand() * 56 - 28;
       put('r', j % 2 ? 0x868477 : 0x666e64, x, H(x, z), z, 1.14, 1.24 + rand(), 1.58, 0.12);
     }
   }
-  if (type === 'bog') {
+  if (type === 'bog' && plan.pools.length) {
     const a = plan.pools[0];
     for (let i = 0; i < 380; i++) {
       const angle = rand() * 6.283,
@@ -148,10 +150,12 @@ export function decorate(group, plan) {
         put('b', i % 2 ? 0x93af39 : 0xacc94a, x, a.y + 0.018, z, 0.19, 0.018, 0.13);
     }
   }
-  for (let i = 0; i < (type === 'field' ? 1550 : 480); i++) {
-    const x = rand() * 40 - 20,
+  for (let i = 0; i < (plan.geography ? 1080 : type === 'field' ? 1550 : 480); i++) {
+    const x = (rand()-.5) * (plan.width && i%3 ? 296 : 40),
       z = rand() * 59.8 - 29.9,
       y = H(x, z);
+    if (plan.geography && rand() < .58*plan.geography(x,z,2)) continue;
+    if (plan.riverAt?.(x,z,y)) continue;
     const d = plan.near(x, z).d;
     if (riverZ !== null && Math.abs(z - riverZ) < plan.span / 2 + 1) continue;
     if (d < (type === 'field' ? 0.78 : 2.2) || i % 6 === 0) {
@@ -224,12 +228,19 @@ export function decorate(group, plan) {
         0,
         0,
       );
+  if (plan.riverAt) for (let i=0;i<210;i++) {
+    const x=(rand()-.5)*plan.width,z=(rand()-.5)*59.8;
+    if(plan.riverAt(x,z) && plan.heightAt(x,z)<plan.waterLevel-.13)
+      put('f',i%3 ? 0x72dacc : 0xd1fff1,x,plan.waterLevel+.02,z,.14+rand()*.74,.012,.05,0,0,0);
+  }
   const meshes = [];
   const treeMat = new T.MeshStandardMaterial({
     flatShading: true,
     roughness: 0.92,
   });
-  for (const [k, list] of batches) {
+  group.userData.bands=[];
+  for (const [batch, list] of batches) {
+    const [k,band]=batch.split('@');
     const isTree = k.startsWith('tree:');
     const m = new T.InstancedMesh(geo[isTree ? k.slice(5) : k], isTree ? treeMat : mat, list.length);
     list.forEach(([matrix, c], i) => {
@@ -251,16 +262,16 @@ export function decorate(group, plan) {
             `
           #include <project_vertex>
           float sx=instanceMatrix[3].x;
-          float shift=mod(sx+21.+stream*seconds,42.)-21.-sx;
+          float shift=${plan.riverAt ? 'sin(sx+stream*seconds)*.34' : 'mod(sx+21.+stream*seconds,42.)-21.-sx'};
           mvPosition.xyz+=mat3(modelViewMatrix)*vec3(shift,0.,0.);
           gl_Position=projectionMatrix*mvPosition;`,
           );
       };
     }
     if (k === 'g') {
+      m.material = group.userData.grass?.material ?? mat.clone();
       group.userData.grass = m;
-      m.material = mat.clone();
-      const car = (group.userData.car = { value: new T.Vector3() });
+      const car = (group.userData.car ??= { value: new T.Vector3() });
       m.material.onBeforeCompile = (shader) => {
         shader.uniforms.car = car;
         shader.vertexShader = 'uniform vec3 car;\n' + shader.vertexShader;
@@ -276,6 +287,7 @@ export function decorate(group, plan) {
         );
       };
     }
+    if (band!==undefined) group.userData.bands.push({mesh:m,x:Number(band)*50,grass:k==='g'});
     m.castShadow = k !== 'g';
     m.receiveShadow = true;
     m.userData.isTree = isTree;

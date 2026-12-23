@@ -1,0 +1,22 @@
+import { naturalPlan } from '../NaturalWorld.js';
+import { bakeTerrain } from '../TerrainBake.js';
+self.onmessage = ({ data: { seed, index } }) => {
+  const plan = naturalPlan(seed, index);
+  const steps = bakeTerrain(plan);
+  let result;
+  do {
+    result = steps.next();
+  } while (!result.done);
+  const data = result.value;
+  delete data.indices; // Fixed topology already exists on the receiving thread.
+  self.postMessage({ ...data, index, field: plan.field }, [
+    plan.field.buffer,
+    data.vertices.buffer,
+    data.colors.buffer,
+    data.samples.buffer,
+    data.wet.buffer,
+    data.wings.pos.buffer,
+    data.wings.rgb.buffer,
+    data.wings.faces.buffer,
+  ]);
+};

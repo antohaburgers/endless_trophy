@@ -127,7 +127,7 @@ export class Classic {
     );
     if (hit) length = Math.min(length, hit.time_of_impact - 0.08);
     if (chunks) {
-      if (Math.abs(d.x) > 0.0001) length = Math.min(length, (Math.sign(d.x) * 24.75 - p.x) / d.x);
+      if (Math.abs(d.x) > 0.0001) length = Math.min(length, (Math.sign(d.x) * ((chunks.halfWidth ?? 25) - .25) - p.x) / d.x);
       for (const { group, centerZ } of chunks.chunks.values()) {
         const local = p.z - centerZ;
         if (Math.abs(local) > 31 + length) continue;

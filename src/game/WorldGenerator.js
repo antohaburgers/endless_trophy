@@ -184,7 +184,7 @@ export function makeChunkPlan(seed, index, options = {}) {
   function routeAtZ(z, b = 0) {
     if (snake) return snake.line.reduce((a, p) => (Math.abs(z - p.z) < Math.abs(z - a.z) ? p : a)).x;
     if (options.straight) return (offsets[b] || 0) * env(z);
-    const base = primaryX(seed, index, bend, z);
+    const base = primaryX(seed, index, bend, z) + (options.roadOffset?.(z) ?? 0);
     return base + (type === 'ledge' ? sign * 9 : offsets[b] || 0) * env(z);
   }
   function near(x, z) {

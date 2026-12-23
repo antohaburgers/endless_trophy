@@ -9,9 +9,9 @@ export function current(manager, v, dt) {
   const c = manager.chunks.get(manager.originIndex - Math.round(v.pos.z / 60));
   if (!c) return;
   const { plan: p, centerZ } = c;
-  if (!p.spec || (!p.pools.length && p.riverZ === null)) return;
+  if (!p.spec || (!p.riverAt && !p.pools.length && p.riverZ === null)) return;
   const { length: L, width: W } = v.P.profile;
-  const flow = p.flow || 0;
+
   let total = 0;
   for (const a of [-1, 1])
     for (const b of [-1, 1]) {
@@ -22,16 +22,20 @@ export function current(manager, v, dt) {
       const x = point.x,
         z = point.z - centerZ;
       const level =
-        p.riverZ !== null && Math.abs(z - p.riverZ) < p.span / 2 + 2
+        p.riverAt?.(x,z) ? p.waterLevel : p.riverZ !== null && Math.abs(z - p.riverZ) < p.span / 2 + 2
           ? 0.34
           : p.pools.find((q) => ((x - q.x) / q.rx) ** 2 + ((z - q.z) / q.rz) ** 2 < 1)?.y;
       if (level == null) continue;
       const depth = Math.min(1.35, level - point.y + v.R * 0.56);
       if (depth <= 0) continue;
+      const flow = p.riverAt && level !== p.waterLevel ? 0 : p.flow || 0;
       v.flow = flow;
       v.waterY = level;
       const vel = v.body.velocityAtPoint(point);
-      force.set(flow - vel.x, 0, -vel.z);
+      if (flow && p.currentAt) p.currentAt(x,z,force);
+      else force.set(flow,0,0);
+      force.x -= vel.x;
+      force.z -= vel.z;
 
       const hull = Math.max(0, depth - v.R * 1.12);
       const tyres = Math.min(depth, v.R * 1.6);

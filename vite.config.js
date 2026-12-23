@@ -11,6 +11,9 @@ function pwaBuildMetadata() {
     name: 'endless-trophy-pwa-metadata',
     async writeBundle() {
       const out = resolve('dist');
+      writeFileSync(join(out,'threejs-biomes-license.txt'),
+        'Adapted numeric terrain routines from AskAlice/threejs-worldgen (625146fb).\n\n' +
+        readFileSync('LICENSES/threejs-biomes.txt','utf8'));
       const tracks = [];
       const musicDir = join(out, 'music');
       mkdirSync(musicDir, { recursive: true });

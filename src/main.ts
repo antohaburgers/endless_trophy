@@ -90,7 +90,11 @@ let physics,
   surfaces = new Map(),
   world,
   chunkManager;
-const saveManager = new SaveManager();
+const worldParams = new URLSearchParams(location.search);
+const comparisonWorld = ['legacy','natural'].includes(worldParams.get('world')) ? worldParams.get('world') : null;
+const comparisonSeed = Number(worldParams.get('seed') || 2718) >>> 0;
+const saveManager = new SaveManager(localStorage, comparisonWorld
+  ? 'endless-trophy.test.' + comparisonWorld + '.' + comparisonSeed : undefined);
 let gameMode = 'journey',
   paused = false,
   journey = { seed: 1, distance: 0, progress: 0, originIndex: 0, lastSafe: null };
@@ -915,6 +919,10 @@ function addStats(dt, chunk) {
   }
   const z = v.pos.z - chunk.centerZ,
     i = chunk.index;
+  if (chunk.plan.riverAt?.(v.pos.x,z) && v.waterY != null && a.lastNaturalRiver !== i) {
+    a.rivers++;
+    a.lastNaturalRiver=i;
+  }
   if (chunk.plan.difficulty >= 2 && !a.done.includes(i)) {
     if (z > 14) a.started = i;
     if (chunk.plan.type === 'river' && v.wheels.some((w) => w.contact && w.surf.name === 'Water')) a.waded = i;
@@ -954,7 +962,7 @@ function startWorld(mode, saved = null) {
     yardStart = null;
   }
   if (saved) config = kit(saved.config?.id, saved.config);
-  const legacy = saved && ![4,8].includes(saved.generator);
+  const legacy = saved && ![4,8,9].includes(saved.generator);
   if (legacy) {
     try {
       if (!localStorage.getItem('et-backup-v03')) localStorage.setItem('et-backup-v03', JSON.stringify(saved));
@@ -974,7 +982,7 @@ function startWorld(mode, saved = null) {
       ? 42
       : resuming
         ? saved.seed
-        : (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+        : comparisonWorld ? comparisonSeed : (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
   const distance =
     testIndex !== null
       ? testIndex * 60 - (station === null ? 25 : station === 7 ? 23 : 16)
@@ -1021,6 +1029,7 @@ function startWorld(mode, saved = null) {
       seed,
       originIndex,
       history: resuming ? saved.soil || [] : [],
+      natural: mode==="journey" && (resuming ? saved.generator===9 : comparisonWorld!=="legacy"),
       travel: mode==="journey", legacyCenter: journey.legacyCenter,
       course: station === null ? null : course(station),
     });
@@ -1094,7 +1103,7 @@ function saveProgress(force = false) {
   const distance = currentDistance();
   journey.distance = distance;
   journey.progress = Math.max(journey.progress, distance);
-  const upright = Math.abs(vehicle.pos.x) < 21.5 && vehicle.up.y > 0.94 && vehicle.pos.y > -2;
+  const upright = Math.abs(vehicle.pos.x) < chunkManager.halfWidth - 3.5 && vehicle.up.y > 0.94 && vehicle.pos.y > -2;
   if (upright && vehicle.wheels.every((w) => w.contact && !w.surf?.mud && w.surf?.name !== 'Water'))
     journey.lastSafe = {
       position: { x: vehicle.pos.x, y: vehicle.pos.y, z: vehicle.pos.z },
@@ -1103,7 +1112,7 @@ function saveProgress(force = false) {
   if (!force && Math.abs(distance - (journey.lastSavedDistance ?? -1e9)) < 1.5) return;
   journey.lastSavedDistance = distance;
   saveManager.save({
-    generator: 8, legacyCenter: journey.legacyCenter,
+    generator: chunkManager.natural ? 9 : 8, legacyCenter: journey.legacyCenter,
     soil: chunkManager.snapshot(),
     config,
     stats: journey.stats,
@@ -1204,7 +1213,7 @@ function updateJourney(dt) {
       ? Math.floor(journey.progress) + ' м'
       : (journey.progress / 1000).toFixed(2) + ' км';
   if (
-    Math.abs(vehicle.pos.x) < 21.5 &&
+    Math.abs(vehicle.pos.x) < chunkManager.halfWidth - 3.5 &&
     vehicle.up.y > 0.94 &&
     vehicle.pos.y > -2 &&
     vehicle.wheels.every((w) => w.contact && !w.surf?.mud && w.surf?.name !== 'Water')
@@ -1414,7 +1423,7 @@ function bindUI() {
   quality.addEventListener('change', () => setQuality(quality.value));
 }
 async function main() {
-  $('#versionLabel').textContent = 'v0.8 · ' + APP_VERSION.slice(0, 9);
+  $('#versionLabel').textContent = 'v0.9 · ' + APP_VERSION.slice(0, 9);
   try {
     const lastKit = JSON.parse(localStorage.getItem('et-kit') || '{}');
     config = kit(lastKit.id, lastKit);
@@ -1517,7 +1526,7 @@ function frame(now) {
   }
   if (chunkManager) {
     updateJourney(elapsed);
-    if (!paused && (Math.abs(vehicle.pos.x) > 24.65 || vehicle.pos.y < -3)) resetCar();
+    if (!paused && (Math.abs(vehicle.pos.x) > (chunkManager.natural ? 150 : 24.65) || vehicle.pos.y < -3)) resetCar();
   }
   const kmh = Math.abs(vehicle.speed) * 3.6;
   $('#readout').textContent = `${kmh.toFixed(0)} км/ч`;
@@ -1570,7 +1579,7 @@ function frame(now) {
           x = target.x + viewOffset.x * t,
           z = target.z + viewOffset.z * t;
         const chunk = chunkManager.chunks.get(journey.originIndex + Math.floor((30 - z) / 60));
-        if (!chunk || Math.abs(x) > 25) continue;
+        if (!chunk || Math.abs(x) > chunkManager.halfWidth) continue;
         const floor = chunk.plan.heightAt(x, z - chunk.centerZ);
         bump = Math.max(bump, (floor + 0.68 - target.y) / t - viewOffset.y);
       }
@@ -1656,7 +1665,7 @@ function frame(now) {
     for (const { group, centerZ, plan } of chunkManager.chunks.values()) {
       const dz = centerZ - vehicle.pos.z;
       group.visible = Math.abs(dz - (classic ? camera.position.z - vehicle.pos.z : 0)) < 78;
-      group.userData.edge.visible = classic && scenery.distant;
+      group.userData.edge.visible = (classic || !!plan.width) && scenery.distant;
       const foam=group.userData.foam;
       if(foam){
         foam.visible=scenery.foam&&Math.abs(dz)<48;
@@ -1668,6 +1677,14 @@ function frame(now) {
         const grass=group.userData.grass;
         grass.visible=Math.abs(centerZ-camera.position.z)<(scenery.plants?59:36);
         grass.count=Math.floor(grass.instanceMatrix.count*(scenery.plants?1:.4));
+      }
+      for(const band of group.userData.bands) {
+        const mesh=band.mesh;
+        mesh.visible=Math.abs(band.x-camera.position.x)<92;
+        if(band.grass) {
+          mesh.visible &&= Math.abs(centerZ-camera.position.z)<(scenery.plants?59:36);
+          mesh.count=Math.floor(mesh.instanceMatrix.count*(scenery.plants?1:.4));
+        }
       }
       if (!group.visible) continue;
     }

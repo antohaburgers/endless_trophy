@@ -1,4 +1,10 @@
-# Endless Trophy — v0.8 · Wild Terrain
+# Endless Trophy — v0.9 · Natural World Engine
+
+[Новый мир, seed 2718](https://antohaburgers.github.io/endless_trophy/?world=natural&seed=2718) · [Сравнение с v0.8](https://antohaburgers.github.io/endless_trophy/?world=legacy&seed=2718)
+
+Новые путешествия используют коридор шириной 300 м. Обычная кнопка «Продолжить» загружает версию генератора из сохранения. Каждая тестовая ссылка ведёт своё сохранение для указанного seed.
+
+[Архитектура, замеры и проверка на iPhone](docs/NaturalWorld.md)
 
 [Рельеф, 13 скриншотов, сравнительные заезды и ограничения](docs/WildTerrain.md)
 
@@ -34,7 +40,7 @@ Soft surfaces use a sparse 12.5 cm lattice, sampled for plastic flow at 20 Hz. E
 
 ## World and saving
 
-Five 50 × 60 m terrain meshes share their surface with Rapier. Seeded section plans combine washouts, bogs, logging tracks, flowing rivers, meadows, slopes and linked mountain passes. Start a journey to configure the vehicle, rotate it by dragging and inspect the rims. Shift range or toggle LOCK at walking speed with low wheel slip. The pause menu includes statistics and a proving ground which does not replace the saved journey.
+In the legacy generator, five 50 × 60 m terrain meshes share their surface with Rapier. Seeded section plans combine washouts, bogs, logging tracks, flowing rivers, meadows, slopes and linked mountain passes. Start a journey to configure the vehicle, rotate it by dragging and inspect the rims. Shift range or toggle LOCK at walking speed with low wheel slip. The pause menu includes statistics and a proving ground which does not replace the saved journey.
 
 Legacy journeys keep a backup and resume on a section approach. Add licensed MP3 files to public/music/ and rebuild. The build reads ID3 metadata and produces tracks.json. The player in Pause loads selected songs on demand.
 

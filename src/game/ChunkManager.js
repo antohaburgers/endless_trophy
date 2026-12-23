@@ -1,14 +1,18 @@
+import { bakeTerrain, surfaceNames, terrainIndices } from './TerrainBake.js';
+import { naturalPlan } from './NaturalWorld.js';
 import { climate } from './Biomes.js';
 import { Soil } from './Soil.js';
 import * as THREE from 'three';
 import { SURFACES } from '../vehicle/tire.js';
 import { makeChunkPlan, WORLD_CONFIG } from './WorldGenerator.js';
 
-import { decorate, terrainColor } from './Grove.js';
+import { decorate } from './Grove.js';
 const DUMMY = new THREE.Object3D();
 const damp = { ...SURFACES.grass, mu: 0.43, crr: 0.052 };
 const submerged = { ...SURFACES.rock, name: 'Water', mu: 0.46, crr: 0.038 };
 const peat = { ...SURFACES.mud, name: 'Water' };
+const materials = { ...SURFACES, damp, peat, submerged };
+const sampledMaterials = surfaceNames.map((name) => materials[name]);
 export class ChunkManager {
   constructor({
     THREE: Three = THREE,
@@ -20,10 +24,26 @@ export class ChunkManager {
     history = [],
     course = null,
     travel = false,
+    natural = false,
     legacyCenter = null,
     onSurfaceCount = null,
   }) {
     Object.assign(this, { course, travel, legacyCenter });
+    this.halfWidth = natural ? 150 : 25;
+    this.natural = natural;
+    this.cache = new Map();
+    this.requested = null;
+    if (natural && typeof Worker !== 'undefined') {
+      this.worker = new Worker(new URL('./biomes/worker.js', import.meta.url), { type: 'module' });
+      this.worker.onmessage = ({ data }) => {
+        if (!this.chunks.has(data.index)) this.remember(data.index, { ...data, indices: terrainIndices });
+        this.requested = null;
+      };
+      this.worker.onerror = () => {
+        this.worker.terminate();
+        this.worker = null;
+      };
+    }
     this.history = new Map(history);
     this.THREE = Three;
     this.RAPIER = RAPIER;
@@ -97,7 +117,20 @@ export class ChunkManager {
     // Only numerical data is staged. No sixth scene or physics body is created.
     if (vehicle) {
       const delta = distance - current * 60;
-      if (Math.abs(delta) > 3) this.stage(current + Math.sign(delta) * 3);
+      const direction =
+        distance === this.lastDistance
+          ? this.direction
+          : Math.sign(distance - (this.lastDistance ?? distance));
+      this.lastDistance = distance;
+      if (direction) this.direction = direction;
+      const next = current + (this.direction || 1) * 3;
+      if (!this.chunks.has(next)) {
+        if (this.worker && this.requested === null && !this.cache.has(next)) {
+          this.requested = next;
+          this.worker.postMessage({ seed: this.seed, index: next });
+        }
+        if (!this.worker || this.cache.has(next)) this.stage(next);
+      }
     }
     return current;
   }
@@ -109,44 +142,18 @@ export class ChunkManager {
     const legacy =
       this.legacyCenter !== null &&
       Math.abs((pass ? index - slot + 8 : index) - this.legacyCenter) <= (pass ? 3 : 2);
-    const plan = makeChunkPlan(this.seed, index, { travel: this.travel && !legacy });
+    const plan = this.natural
+      ? naturalPlan(this.seed, index, this.cache.get(index)?.field)
+      : makeChunkPlan(this.seed, index, { travel: this.travel && !legacy });
     if (this.course && index === 3) this.course(plan);
-    const nx = WORLD_CONFIG.gridX,
-      nz = WORLD_CONFIG.gridZ;
-    const samples = new Array(nx * nz),
-      wet = new Float32Array(nx * nz);
-    const vertices = new Float32Array(nx * nz * 3),
-      colors = new Float32Array(nx * nz * 3),
-      indices = [];
-    for (let ix = 0; ix < nx; ix++) {
-      if (ix % 4 === 0) yield;
-      for (let iz = 0; iz < nz; iz++) {
-        const x = -WORLD_CONFIG.width / 2 + (ix * WORLD_CONFIG.width) / (nx - 1),
-          z = 30 - (iz * WORLD_CONFIG.chunkLength) / (nz - 1);
-        const n = plan.near(x, z),
-          h = plan.heightAt(x, z, n),
-          i = ix * nz + iz;
-        vertices[i * 3] = x;
-        vertices[i * 3 + 1] = h;
-        vertices[i * 3 + 2] = z;
-        const surface = plan.surface(x, z, h, n);
-        samples[i] = surface === 'damp' ? damp : SURFACES[surface];
-        const soft = surface === 'mud' || (surface === 'water' && plan.spec && plan.muddy(x, z, n));
-        if (soft) samples[i] = SURFACES.mud;
-        if (surface === 'water' && plan.spec) samples[i] = soft ? peat : submerged;
-        wet[i] = +!!soft;
-        terrainColor(plan, x, z, h, n).toArray(colors, i * 3);
-      }
-    }
-    for (let ix = 0; ix < nx - 1; ix++)
-      for (let iz = 0; iz < nz - 1; iz++) {
-        const a = ix * nz + iz,
-          b = (ix + 1) * nz + iz,
-          c = a + 1,
-          d = b + 1;
-        indices.push(a, b, c, b, d, c);
-      }
-    return { plan, vertices, colors, samples, indices, wet };
+    const data = this.cache.get(index) ?? (yield* bakeTerrain(plan));
+    if (this.natural) this.remember(index, { ...data, field: plan.field });
+    return { ...data, plan };
+  }
+  remember(index, data) {
+    this.cache.delete(index);
+    this.cache.set(index, data);
+    if (this.cache.size > 8) this.cache.delete(this.cache.keys().next().value);
   }
   stage(index) {
     if (!this.pending || this.pending.index !== index) this.pending = { index, steps: this.bake(index) };
@@ -156,7 +163,7 @@ export class ChunkManager {
   }
   add(index) {
     while (!this.stage(index)) {}
-    const { plan, vertices, colors, samples, indices, wet } = this.pending.result;
+    const { plan, vertices, colors, samples, indices, wet, wings } = this.pending.result;
     this.pending = null;
     const { THREE: T, RAPIER } = this,
       centerZ = this.localCenter(index);
@@ -167,7 +174,8 @@ export class ChunkManager {
     terrainGeo.setAttribute('wet', new T.BufferAttribute(wet, 1));
     terrainGeo.setAttribute('position', new T.BufferAttribute(vertices, 3));
     terrainGeo.setAttribute('color', new T.BufferAttribute(colors, 3));
-    terrainGeo.setIndex(indices);
+    // Soil removes individual faces when it replaces them with deformable tiles.
+    terrainGeo.setIndex(new T.BufferAttribute(indices.slice(), 1));
     terrainGeo.computeVertexNormals();
     const ground = new T.Mesh(terrainGeo, this.colors.grass);
     ground.receiveShadow = true;
@@ -200,6 +208,26 @@ export class ChunkManager {
     colliderHandles.push(terrainCollider.handle);
     this.colliderMap.set(terrainCollider.handle, info);
 
+    if (wings) {
+      const geometry = new T.BufferGeometry();
+      geometry.setAttribute('position', new T.BufferAttribute(wings.pos, 3));
+      geometry.setAttribute('color', new T.BufferAttribute(wings.rgb, 3));
+      geometry.setAttribute('wet', new T.BufferAttribute(new Float32Array(wings.pos.length / 3), 1));
+      geometry.setIndex(new T.BufferAttribute(wings.faces, 1));
+      geometry.computeVertexNormals();
+      const mesh = new T.Mesh(geometry, this.colors.grass);
+      mesh.receiveShadow = true;
+      group.add(mesh);
+      const side = this.world.createCollider(
+        RAPIER.ColliderDesc.trimesh(wings.pos, wings.faces, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES)
+          .setTranslation(0, -WORLD_CONFIG.heightScale / 2, 0)
+          .setFriction(0.84),
+        body,
+      );
+      this.colliderMap.set(side.handle, info);
+      colliderHandles.push(side.handle);
+      this.addRiver(group, plan);
+    }
     decorate(group, plan);
     plan.trees.forEach((tree) => {
       const y = plan.heightAt(tree.x, tree.z);
@@ -291,6 +319,52 @@ export class ChunkManager {
     return this.chunks.get(index);
   }
 
+  addRiver(group, plan) {
+    // One 5 m water grid; shoreline detail comes from intersection with the actual ground.
+    const points = [],
+      colors = [],
+      faces = [],
+      c = new THREE.Color(),
+      shallow = new THREE.Color(0x4ec4b2);
+    const cols = 61,
+      rows = 13,
+      heights = [];
+    for (let i = 0; i < cols; i++)
+      for (let j = 0; j < rows; j++) {
+        const x = -150 + i * 5,
+          z = 30 - j * 5,
+          h = plan.heightAt(x, z);
+        heights.push(h);
+        points.push(x, -z, 0);
+        c.set(0x126378)
+          .lerp(shallow, Math.max(0, Math.min(1, 1 + h - plan.waterLevel)))
+          .toArray(colors, colors.length);
+      }
+    for (let i = 0; i < cols - 1; i++)
+      for (let j = 0; j < rows - 1; j++) {
+        const a = i * rows + j,
+          b = a + rows;
+        if (Math.min(heights[a], heights[a + 1], heights[b], heights[b + 1]) > plan.waterLevel + 0.35)
+          continue;
+        if (plan.geography(-147.5 + i * 5, 27.5 - j * 5, 3) < 0.1) continue;
+        faces.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    if (!faces.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.setAttribute(
+      'flow',
+      new THREE.Float32BufferAttribute(new Float32Array(heights.length).fill(plan.flow), 1),
+    );
+    g.setIndex(faces);
+    g.computeVertexNormals();
+    const water = new THREE.Mesh(g, this.colors.water);
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = plan.waterLevel;
+    group.add(water);
+  }
+
   snapshot() {
     const records = new Map(this.history);
     for (const c of this.chunks.values()) if (c.soil.cells.size) records.set(c.index, c.soil.cells);
@@ -338,9 +412,14 @@ export class ChunkManager {
     const { plan, centerZ } = found,
       z = point.z - centerZ,
       x = point.x;
+    if (plan.geography && Math.abs(x) > 25) {
+      const s = plan.surface(x, z, point.y);
+      return s === 'water' ? submerged : s === 'damp' ? damp : SURFACES[s] || SURFACES.grass;
+    }
     const sample =
-      found.samples[Math.round((x + 25) * 2) * WORLD_CONFIG.gridZ + Math.round((30 - z) * 2)] ||
-      SURFACES.dirt;
+      sampledMaterials[
+        found.samples[Math.round((x + 25) * 2) * WORLD_CONFIG.gridZ + Math.round((30 - z) * 2)]
+      ] || SURFACES.dirt;
     // Hot weather edits can swap coefficients without rebuilding the mesh.
     const override = climate.materials[plan.type];
     if (!override) return sample;
@@ -370,6 +449,8 @@ export class ChunkManager {
   }
 
   dispose() {
+    this.worker?.terminate();
+    this.cache.clear();
     for (const [index, chunk] of [...this.chunks]) this.remove(index, chunk);
     this.pending = null;
     for (const mat of Object.values(this.colors)) mat.dispose();

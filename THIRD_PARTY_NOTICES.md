@@ -11,3 +11,10 @@ Adapted from [Arz-Gev/offroad](https://github.com/Arz-Gev/offroad), revision `3c
 - [`@dimforge/rapier3d-compat` 0.21.0](https://github.com/dimforge/rapier) remains a development dependency path used by the upstream Node regression scripts; the browser entry imports standard `@dimforge/rapier3d`.
 
 See package lockfile for resolved versions. Textures and sound credits retained from upstream are listed in [CREDITS.md](CREDITS.md).
+
+## ThreeJS Biomes
+Numeric plane terrain and climate routines in src/game/biomes are adapted from
+[AskAlice/threejs-worldgen](https://github.com/AskAlice/threejs-worldgen/tree/625146fb58354c77fe884b4553c6bb0583c331ad/packages/biomes/src),
+revision 625146fb58354c77fe884b4553c6bb0583c331ad, Apache-2.0 (LICENSES/threejs-biomes.txt).
+The port strips TypeScript types and unused noise routines, adjusts terrain scales and the river datum,
+and limits the Gaussian climate blend to temperate vegetation. No upstream rendering assets are included.
