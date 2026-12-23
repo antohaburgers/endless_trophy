@@ -130,6 +130,7 @@ export class Soil {
             j = tile.j + b,
             mm = this.cells.get(key(i, j)) || 0,
             h = mm * 0.001;
+          g.attributes.wet.setX(q, Math.max(0, Math.min(1, g.attributes.wet.getX(q))) + Math.max(0,h));
           p.setY(q, tile.base[3 * q + 1] - h);
           const neighbor = Math.max(
               Math.abs(mm - (this.cells.get(key(i - 1, j)) || 0)),
@@ -146,7 +147,7 @@ export class Soil {
           c.array[base + 1] = tile.paint[base + 1] * tint * (1 - 0.2 * mudTint) + 0.037 * mudTint + lip * 0.012;
           c.array[base + 2] = tile.paint[base + 2] * tint * (1 - 0.22 * mudTint) + 0.023 * mudTint + lip * 0.007;
         }
-      p.needsUpdate = c.needsUpdate = true;
+      p.needsUpdate = c.needsUpdate = g.attributes.wet.needsUpdate = true;
       g.computeVertexNormals();
       g.computeBoundingSphere();
       tile.col.setShape(new R.TriMesh(p.array, fine, R.TriMeshFlags.FIX_INTERNAL_EDGES));
@@ -165,7 +166,7 @@ export class Soil {
     const limit =
       this.data.plan.limit?.(x, z) ??
       (this.data.plan.type === 'mud'
-        ? clamp(0.16 + 0.085 * Math.sin(z * 0.37 + x * 0.61) + 0.045 * Math.cos(x * 1.8), 0.09, 0.29)
+        ? clamp(0.245 + 0.18 * Math.sin(z * 0.25 + x * 0.52) + 0.11 * Math.cos(x * 1.1), 0.045, 0.57)
         : this.data.plan.type === 'river' || this.data.plan.type === 'logs'
           ? 0.05
           : 0.14);
@@ -175,7 +176,7 @@ export class Soil {
     // compact, shear breaks the upper layer; hardpan limits plastic yield.
     const pressure = w.FnAvg / (2 * length * B);
     const shear = 1 - Math.exp(-Math.abs(w.slipVel) * 0.23);
-    const target = limit * clamp(0.52 * ((pressure / (12500 / B + 84000)) ** (1 / 1.15) + 0.55 * shear), 0, 1);
+    const target = limit * clamp(0.93 * ((pressure / (9500 / B + 68000)) ** (1 / 1.15) + 0.72 * shear), 0, 1);
     const radius = Math.ceil((B + length + 0.16) / pitch);
     for (let u = a - radius; u <= a + radius; u++)
       for (let t = b - radius; t <= b + radius; t++) {
@@ -201,9 +202,9 @@ export class Soil {
         if (weight > 0) {
           const remaining = target * 1000 - Math.max(0, old);
           if (remaining > 0)
-            next += Math.round(weight * Math.min(12 + 12 * shear, remaining * (0.11 + 0.32 * shear)));
+            next += Math.round(weight * Math.min(24 + 19 * shear, remaining * (0.23 + 0.33 * shear)));
         } else if (along < length + 0.1 && side > B * 0.5 + 0.08 && side < B * 0.5 + 0.25)
-          next = Math.max(-55, old - Math.round(2 + 2 * shear));
+          next = Math.max(-78, old - Math.round(3 + 4 * shear));
         if (next !== old) {
           this.cells.set(k, next);
           this.mark(u, t);
@@ -218,7 +219,7 @@ export function deform(m, v) {
   const update = v.stepNo % 12 === 0;
   for (const w of v.wheels) {
     if (!w.surf?.mud || !w.contact || w.FnAvg <= 0) {
-      w.sink = 0;
+      w.compaction = w.sink = 0;
       w.wetness = 0;
       continue;
     }

@@ -87,11 +87,11 @@ export function trail(root) {
           direction = Math.sign(spin || vehicle.speed || 1);
         origin.copy(w.P).addScaledVector(w.n, 0.05);
         if (intensity < 0.035) continue;
-        const count = 1 + Math.round(3 * intensity);
+        const count = 1 + Math.round((3 + depth * 2) * intensity);
         for (let j = 0; j < count; j++) {
           const lateral = (Math.random() - 0.5) * 4.2;
           velocity.copy(vehicle.fwd).multiplyScalar(-direction * (0.8 + Math.random() * 2.4))
-            .addScaledVector(w.spinAxis, lateral).addScaledVector(w.n, 1.0 + Math.random() * (1.5 + 2.2 * intensity));
+            .addScaledVector(w.spinAxis, lateral).addScaledVector(w.n, 1.0 + Math.random() * (1.5 + 2.7 * intensity));
           emit(droplets, origin, velocity, 0.018 + Math.random() * 0.022, 0.24 + Math.random() * 0.2, 0x78583c);
           if (j % 2 === 0 && intensity > 0.16) {
             velocity.copy(vehicle.fwd).multiplyScalar(-direction * (0.8 + Math.random() * 2.1))

@@ -97,8 +97,8 @@ export class Vehicle extends Base {
         packed = w.compaction || 0;
       // The base mud coefficient already contributes rolling resistance;
       // this term covers sinkage and remoulding only, at reduced strength.
-      w.crrRatio += 0.52 * (d * (2.1 + 1.7 * d) + 0.18 * (w.wetness || 0));
-      w.muRatio *= Math.max(0.48, Math.min(1.05, 1 - 0.34 * shear - 0.12 * d + 0.16 * packed * (1 - 0.55 * shear)));
+      w.crrRatio += Math.min(6, 8 * d * d * (1 - 0.25 * packed)) + 0.69 * (d * (2.1 + 1.7 * d) + 0.18 * (w.wetness || 0));
+      w.muRatio *= Math.max(0.48, Math.min(1.05, 1 - 0.4 * shear - 0.27 * d + 0.16 * packed * (1 - 0.55 * shear)));
     }
     const tyre=this.P.tire, pattern=tyre.tread;
     if(pattern)w.muRatio*=pattern[w.surf?.mud?1:0];

@@ -1,3 +1,4 @@
+import {wash,collect,coat} from './game/Grime.js'
 import {rescue,localReset} from './game/Recovery.js'
 let recovery
 import {garage} from './game/Garage.js';import {dyno} from './game/Motors.js';let toLab=false;
@@ -283,6 +284,7 @@ let beams;
 function buildCar() {
   const model = rig(physics);
   spray = trail(worldRoot);
+  coat(model,physics.id)
   carRoot = model.root;
   wheelVisuals = model.wheels;
   for (const item of wheelVisuals) item.skin = tyreSkin(item.wheel, physics.tire.radius);
@@ -732,6 +734,7 @@ function previewCar() {
   const p = configure(draft),
     m = rig(p);
   garage($('#bench'),draft,p,next=>{draft=next;previewCar()},()=>{toLab=true;$('#depart').click()})
+  coat(m,p.id)
   preview = m.root;
   const f = p.profile,
     ride = staticRide(p);
@@ -775,6 +778,8 @@ function closePrep() {
   $('#prep').hidden = $('#rotateHint').hidden = true;
 }
 function bindExtras() {
+  $('#wash').onclick=()=>wash(draft.id)
+
   for (const [id, f] of Object.entries(fleet)) $('#car').add(new Option(f.title, id));
   $('#car').onchange = (e) => {
     kits[draft.id] = { ...draft };
@@ -1438,7 +1443,7 @@ function frame(now) {
   updateCarVisuals(acc / H);
   if (!paused) {
     audio.update();
-    spray(vehicle, dt, 0);
+    spray(vehicle, dt, 0);collect(vehicle,dt)
   }
   if (chunkManager) {
     updateJourney(elapsed);
@@ -1524,7 +1529,10 @@ function frame(now) {
           float u=dot(d,heading.xz);
           float v=dot(d,vec2(heading.z,-heading.x));
           float pool=sin(gp.x*3.8+sin(gp.z*1.73)+.21*sin(gp.z*13.))*cos(gp.z*1.9+gp.x)+.32*sin(gp.x*7.4-gp.z*5.1)+.27*cos(gp.x*2.1+gp.z*1.8);
-          outgoingLight=mix(outgoingLight,vec3(.112,.089,.072)+.045*smoothstep(.89,.94,pool),damp*smoothstep(.41,.52,pool));
+          outgoingLight=mix(outgoingLight,vec3(.112,.089,.072)+.045*smoothstep(.89,.94,pool),min(1.,damp)*smoothstep(.41,.52,pool));
+          float rut=smoothstep(1.035,1.22,damp);
+          float glint=pow(max(0.,dot(normal,normalize(vec3(.24,.58,.78)))),14.);
+          outgoingLight=mix(outgoingLight,vec3(.078,.055,.039)+vec3(.31,.38,.42)*glint,rut*.87);
           #include <opaque_fragment>`,
           );
       };
