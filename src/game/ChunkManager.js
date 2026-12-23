@@ -5,6 +5,7 @@ import { makeChunkPlan, WORLD_CONFIG } from './WorldGenerator.js';
 
 import { decorate, terrainColor } from './Grove.js';
 const DUMMY = new THREE.Object3D();
+const damp={...SURFACES.grass,mu:.43,crr:.052};
 const submerged = {...SURFACES.rock,name:'Water',mu:.46,crr:.038};
 const peat = {...SURFACES.mud,name:'Water'};
 export class ChunkManager {
@@ -108,7 +109,7 @@ export class ChunkManager {
         vertices[i * 3 + 1] = h;
         vertices[i * 3 + 2] = z;
         const surface = plan.surface(x, z, h, n);
-        samples[i] = SURFACES[surface];
+        samples[i] = surface==='damp'?damp:SURFACES[surface];
         const soft=(plan.spec&&plan.muddy(x,z,n))||surface==='mud'||(surface==='water'&&plan.soilAt&&plan.muddy(x,z,n));
         if(soft)samples[i]=SURFACES.mud;
         if(surface==='water'&&plan.spec)samples[i]=soft?peat:submerged;

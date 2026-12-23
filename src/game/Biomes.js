@@ -28,8 +28,8 @@ export function describe(type, difficulty, random) {
 }
 
 const choices = [
-  ['forest','glade','hills'],
-  ['logs','wash','scour','narrow','fork','rocky','climb','mud','pond','haul','river'],
+  ['forest','glade','hills','field','field'],
+  ['field','logs','wash','scour','narrow','fork','rocky','climb','mud','pond','haul','river'],
   ['haul','bank','narrow','crag','climb','stairs','river','bog','deep','mire','pond'],
   ['bank','narrow','climb','crag','bog','deep','haul','river'],
 ];

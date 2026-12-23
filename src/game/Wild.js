@@ -29,6 +29,11 @@ export function wild(plan,spec,lab=false){
     const floor=.86+.06*sin(z*.44+p)+.055*cos(x*.68+z*.5);
     let y=raw+(floor-raw)*edge*ramp(7,2,d);
     let delta=0;
+    if(type==='field'){
+      const meadow=.86+.59*sin(.24*x+p)*cos(.22*z)+.27*sin(z*.49+x*.26)
+        -.23*bell((z-4+.7*x)/.84)+.075*sin(x*3+z*2);
+      return raw+(meadow-raw)*edge*ramp(23,17,abs(x));
+    }
     if(hill){
       // A linear ramp with a flat summit and a longer return face.
       const run=lab?9:variant===1?7:12;
@@ -78,6 +83,13 @@ export function wild(plan,spec,lab=false){
       const z=10-i*1.8;
       rocks.push({x:main(z)+1.55*sin(i*3.7+p),z,radius:.16+.12*cos(i),sunk:.27});
     }
+  }
+  if(type==='field'){
+    trees.splice(7);
+    const damp=(x,z)=>height(x,z)<.62;
+    plan.muddy=(x,z)=>abs(z)<18&&abs(x)<14&&height(x,z)<.27;
+    plan.limit=()=>.085;
+    plan.surface=(x,z,y,n=near(x,z))=>plan.muddy(x,z)?'mud':n.d<.76?'dirt':damp(x,z)?'damp':'grass';
   }
   if(['haul','pond','deep','bog','mire'].includes(type))return wetlands(plan);
   return plan;

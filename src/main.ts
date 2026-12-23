@@ -1626,6 +1626,7 @@ function frame(now) {
       const dz = centerZ - vehicle.pos.z;
       group.visible = Math.abs(dz - (classic ? camera.position.z - vehicle.pos.z : 0)) < 78;
       group.userData.edge.visible = classic;
+      group.userData.car?.value.copy(vehicle.pos);
       if (group.userData.grass)
         group.userData.grass.visible = !classic || Math.abs(centerZ - camera.position.z) < 55;
       if (!group.visible) continue;

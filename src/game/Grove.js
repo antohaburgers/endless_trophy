@@ -14,7 +14,7 @@ export function terrainColor(plan, x, z, h, n) {
     bank = riverZ !== null && Math.abs(z - riverZ) < plan.span / 2 + 1;
   color.set(moss > 0.3 ? 0x94ae4e : 0x84a449);
   if (Math.abs(x) > 8) color.lerp(new T.Color(0x456c42), Math.min(1, (Math.abs(x) - 8) / 4));
-  if (d < w + 0.2 * wave) {
+  if (d < (type==="field"?.76:w) + 0.2 * wave) {
     color.set(d > w - 0.31 ? 0xb19a54 : 0xd6a46b);
     color.lerp(new T.Color(0x985c36), 0.75 * Math.max(0, 1 - Math.abs(d - 0.8) / 0.48));
     if (d < 0.32 && moss > 0.3) color.set(0xc5ae66);
@@ -144,13 +144,13 @@ export function decorate(group, plan) {
         put('b',i%2?0x93af39:0xacc94a,x,a.y+.018,z,.19,.018,.13);
     }
   }
-  for (let i = 0; i < 480; i++) {
+  for (let i = 0; i < (type==='field'?1550:480); i++) {
     const x = rand() * 40 - 20,
       z = rand() * 59.8 - 29.9,
       y = H(x, z);
     const d = plan.near(x, z).d;
     if (riverZ !== null && Math.abs(z - riverZ) < plan.span / 2 + 1) continue;
-    if (d < 2.2 || i % 6 === 0) {
+    if (d < (type==='field'?.78:2.2) || i % 6 === 0) {
       const a = (0.025 + rand() * 0.099) * (type === 'rocky' ? 1.7 : 1);
       put('r', i % 3 ? 0x9f815d : 0xf0cb92, x, y + 0.01, z, a, a * 0.42, a * 0.76);
     } else if (i % 4 === 0) {
@@ -164,7 +164,7 @@ export function decorate(group, plan) {
       for (let j = -2; j <= 2; j++) {
         const xx = x + 0.085 * j,
           zz = z + rand() * 0.25,
-          h = 0.13 + rand() * 0.28;
+          h = type==='field'?.2+rand()*.78:.13+rand()*.28;
         put('g', j % 2 ? 0x618627 : 0xa4bd3a, xx, H(xx, zz) + h * 0.36, zz, 0.066, h, 0.049, 0, -0.22 * j, 0);
         if (i % 7 === 0)
           put('r', i % 3 ? 0xffdc63 : 0xfff6d6, xx, H(xx, zz) + h * 0.84, zz, 0.066, 0.055, 0.07);
@@ -235,12 +235,17 @@ export function decorate(group, plan) {
     if (k === 'g') {
       group.userData.grass = m;
       m.material = mat.clone();
+      const car = group.userData.car={value:new T.Vector3()};
       m.material.onBeforeCompile = (shader) => {
+        shader.uniforms.car=car;
+        shader.vertexShader='uniform vec3 car;\n'+shader.vertexShader;
         shader.vertexShader = shader.vertexShader.replace(
           '#include <begin_vertex>',
           `
           #include <begin_vertex>
           vec3 center=(modelMatrix*instanceMatrix[3]).xyz;
+          float bend=smoothstep(.72,1.52,distance(center.xz,car.xz));
+          transformed.y=(transformed.y+.4)*(.16+.84*bend)-.4;
           transformed *= smoothstep(.54,1.04,distance(center,cameraPosition));
         `,
         );
