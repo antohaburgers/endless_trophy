@@ -55,7 +55,7 @@ function pwaBuildMetadata() {
 export default defineConfig({
   base: '/endless_trophy/',
   server: { port: 5174 },
-  build: { rollupOptions: { input: ['index.html', 'route-lab.html'] }, target: 'es2022', chunkSizeWarningLimit: 4000 },
+  build: { rollupOptions: { input: ['index.html', 'route-lab.html', 'environment-lab.html'] }, target: 'es2022', chunkSizeWarningLimit: 4000 },
   define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [pwaBuildMetadata()],
 });

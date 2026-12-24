@@ -13,6 +13,7 @@ export const defaults = {
   land: 1,
   water: 1,
   mud: 1,
+  nature: .8, mechanics: .8, weather: 1,
 };
 export const prefs = { ...defaults, ...JSON.parse(localStorage.getItem('et-soft') || '{}') };
 const tyreKeys = ['psi', 'damp', 'stiff', 'rim', 'belt'];
@@ -86,9 +87,10 @@ export function bindSoft(current) {
   fill('#mixer', {
     master: ['Общая'],
     engine: ['Двигатель'],
-    land: ['Дорога'],
-    water: ['Брызги'],
+    land: ['Поверхности'],
+    water: ['Вода'],
     mud: ['Грязь'],
+    nature: ['Природа'], mechanics: ['Механика'],
   });
   $('#preset').onclick = () => {
     for (const k in fields) {

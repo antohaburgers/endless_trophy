@@ -1,3 +1,4 @@
+import { Landscape } from './audio/landscape.js';
 import labEngineUrl from '../engine-sound-lab/worklet.mjs?worker&url';
 import { vehicleEngine } from './audio/vehicle-engine-sound.mjs';
 import { Exploration } from './game/Exploration.js';
@@ -466,38 +467,13 @@ let controls;
 function makeAudio() {
   let ctx,
     engineSound,
-    ready,
-    noise,
-    filter,
-    squelch,
-    band,
-    bubble = 0,
-    lastDepth = 0;
+    ready, landscape;
   async function init() {
     const next = await vehicleEngine(ctx, ctx.destination, {
       labURL: labEngineUrl,
       legacyURL: new URL('./audio/engine-worklet.js', import.meta.url),
       onFallback: (err, available) => console.warn(available ? 'Engine Lab audio: using legacy sound' : 'Engine Lab audio failed', err),
     });
-      const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.loop = true;
-      filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 500;
-      noise = ctx.createGain();
-      noise.gain.value = 0;
-      src.connect(filter).connect(noise).connect(ctx.destination);
-      band = ctx.createBiquadFilter();
-      band.type = 'bandpass';
-      band.Q.value = 3;
-      squelch = ctx.createGain();
-      squelch.gain.value = 0;
-      src.connect(band).connect(squelch).connect(ctx.destination);
-      src.start();
     engineSound = next;
   }
   return {
@@ -509,6 +485,7 @@ function makeAudio() {
       const C = window.AudioContext || window.webkitAudioContext;
       if (!C) return;
       ctx ??= new C();
+      landscape ??= new Landscape(ctx, prefs);
       // Resume inside the gesture, before loading modules. Share initialization
       // between touch, Start and unpause to avoid duplicate audio graphs.
       const resumed = ctx.state === 'running' ? Promise.resolve() : ctx.resume();
@@ -517,47 +494,9 @@ function makeAudio() {
       if (paused || !$('#soundOn').checked) await ctx.suspend();
     },
     update() {
-      if (!engineSound || !$('#soundOn').checked) return;
-      const s = vehicle.wheels.find((w) => w.contact)?.surf;
-      const time = ctx.currentTime;
-      let depth = 0,
-        spin = 0,
-        slip = 0,
-        wet = 0,
-        splash = false;
-      for (const w of vehicle.wheels) {
-        if (w.FnAvg <= 0) continue;
-        if (w.surf.name === 'Water') splash = true;
-        if (w.surf.mud) {
-          wet = Math.max(wet, w.wetness || 0.18);
-          depth = Math.max(depth, w.sink || 0);
-          spin = Math.max(spin, Math.abs(vehicle.drivetrain.w[w.i + 2] * vehicle.R));
-          slip = Math.max(slip, w.slipVel);
-        }
-      }
-      const churn = Math.min(1, spin * 0.15 + slip * 0.22 + Math.abs(vehicle.speed) * 0.08);
-      const pulse = Math.min(1, Math.abs(lastDepth - depth) * 19 + churn * wet * 1.5);
-      if (pulse > 0.02 && time > bubble) {
-        bubble = time + 0.06 + (0.24 + Math.random() * 0.28) * (1 - churn);
-        band.frequency.setValueAtTime(depth > lastDepth ? 480 : 160, time);
-        band.frequency.exponentialRampToValueAtTime(depth > lastDepth ? 95 : 540, time + 0.11);
-        squelch.gain.cancelScheduledValues(time);
-        squelch.gain.setTargetAtTime(prefs.master * prefs.mud * pulse * (0.28 + depth), time, 0.009);
-        squelch.gain.setTargetAtTime(0, time + 0.032, 0.038);
-      }
-      lastDepth = depth;
-      const speed = Math.min(1, Math.abs(vehicle.speed) / 9);
-      noise.gain.setTargetAtTime(
-        prefs.master *
-          (splash
-            ? 0.5 * prefs.water * (0.024 + speed * 0.22)
-            : wet
-              ? prefs.mud * (0.02 + churn * 0.11 + depth * 0.15) * churn
-              : prefs.land * (0.024 + speed * 0.069)),
-        ctx.currentTime,
-        0.08,
-      );
-      filter.frequency.setTargetAtTime(splash ? 2600 : s?.mud ? 330 : 510 + speed * 520, ctx.currentTime, 0.1);
+      if (!landscape || !$('#soundOn').checked) return;
+      landscape.frame(camera, vehicle, chunkManager, recovery?.rope, world);
+      if (!engineSound) return;
       engineSound.tick(physics, vehicle.drivetrain, prefs.master * prefs.engine);
     },
 

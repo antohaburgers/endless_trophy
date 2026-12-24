@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  />
+  <title>Environment Sound Lab · Endless Trophy</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 900px;
+      background: #102621;
+      color: #f5f2de;
+      font: 16px system-ui;
+      padding: 20px max(16px, env(safe-area-inset-left));
+      color-scheme: dark;
+    }
+    a,
+    output,
+    small {
+      color: #d5ec92;
+    }
+    header,
+    section,
+    label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    section {
+      align-items: stretch;
+      flex-wrap: wrap;
+    }
+    article {
+      flex: 1 1 300px;
+      padding: 18px;
+      border-radius: 20px;
+      background: #1c3730;
+      margin: 6px 0;
+    }
+    h1 {
+      font-size: clamp(23px, 4vw, 36px);
+      margin: 18px 0;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0 0 15px;
+    }
+    label {
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    input {
+      width: 100%;
+      margin: 0;
+      accent-color: #cce878;
+    }
+    button,
+    select {
+      font: inherit;
+      border: 0;
+      border-radius: 12px;
+      padding: 11px;
+      background: #315249;
+      color: inherit;
+    }
+    button {
+      background: #d5ec92;
+      color: #13261c;
+      font-weight: 650;
+    }
+    output {
+      font-variant-numeric: tabular-nums;
+    }
+    footer {
+      margin-top: 12px;
+    }
+    select {
+      max-width: 100%;
+    }
+  </style>
+  <header>
+    <a href="./">← Endless Trophy</a><button id="toggle">Включить звук</button>
+  </header>
+  <h1>Environment Sound Lab</h1>
+  <section>
+    <article id="drive"><h2>Автомобиль</h2></article>
+    <article id="place"><h2>Окружение</h2></article>
+  </section>
+  <section>
+    <article id="mix"><h2>Микшер стенда</h2></article>
+    <article id="solo">
+      <h2>Отдельные записи</h2>
+      <button id="listen">Слушать отдельно</button>
+      <p>
+        Во время прослушивания сцена затихнет. Для проверки панорамы выберите
+        реку и поверните камеру.
+      </p>
+      <small id="status">Загрузка начнётся после нажатия</small>
+    </article>
+  </section>
+  <script type="module" src="./src/audio/lab.js"></script>
+</html>
