@@ -86,3 +86,24 @@ The mobile breakpoint in v0.2 hid the input at 926 px. Controls now default to v
 The browser QA scenes can be generated with node tools/scenes.mjs. Each fixture is a journey v1 save for a disposable browser profile. Browser checks use Chromium with software WebGL. Physical iPhone Safari, installed iOS PWA and native GPU performance remain unmeasured.
 
 Classic+ regression: after restoring the source archive and installing dependencies, run `node tools/classic-plus-test.mjs` for chunk seams, water, save migration and a Rapier contact check.
+
+## v0.12 · Technical Journey
+
+The main journey uses a 50 m corridor. Each independent seeded 300 m chapter
+gets a distance budget of 75 m calm, 90 m light, 90 m technical and 45 m
+combined. The existing 60 m world streamer continues to own the live chunks.
+Classic+ is still available for comparison with `?world=classic&seed=76`.
+Rest, climbing and obstacles remain part of the track rather than the test yard.
+The wrench button opens the original garage at low speed without reloading the
+world. It keeps existing terrain, deformable soil and recovery equipment.
+In-field presets for a different vehicle are rejected; changing vehicles still
+requires the main garage. In soft soil the garage never lifts the body out of
+its rut to make a geometric change fit.
+
+Tests: `npm run build`, `npm run pwatest`,
+`node tools/classic-plus-test.mjs`, `node tools/field-garage-test.mjs`, and
+`node tools/technical-journey-test.mjs` (JSON output: 10 seeds × 10 km,
+metres by category, counts, slopes and anomaly flags). The terrain audit is a
+sampled geometry check, not a 100 km drive or a device FPS benchmark.
+
+[Recorded 10-seed route audit](docs/technical-journey-audit.json).

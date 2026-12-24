@@ -9,7 +9,7 @@ export function current(manager, v, dt) {
   const c = manager.chunks.get(manager.originIndex - Math.round(v.pos.z / 60));
   if (!c) return;
   const { plan: p, centerZ } = c;
-  if (!p.spec || (!p.riverAt && !p.pools.length && p.riverZ === null)) return;
+  if (!p.spec || (!p.technicalWet && !p.riverAt && !p.pools.length && p.riverZ === null)) return;
   const { length: L, width: W } = v.P.profile;
 
   let total = 0;
@@ -21,14 +21,15 @@ export function current(manager, v, dt) {
         .add(v.pos);
       const x = point.x,
         z = point.z - centerZ;
-      const level =
+      const localWater=p.technicalWet?p.technicalWaterAt(x,z):null;
+      const level = p.technicalPlus ? localWater?.level :
         p.riverAt?.(x,z) ? p.waterLevel : p.classicPlus ? null : p.riverZ !== null && Math.abs(z - p.riverZ) < p.span / 2 + 2
           ? 0.34
           : p.pools.find((q) => ((x - q.x) / q.rx) ** 2 + ((z - q.z) / q.rz) ** 2 < 1)?.y;
       if (level == null) continue;
       const depth = Math.min(1.35, level - point.y + v.R * 0.56);
       if (depth <= 0) continue;
-      const flow = p.riverAt && level !== p.waterLevel ? 0 : p.flow || 0;
+      const flow = localWater ? localWater.flow : p.riverAt && level !== p.waterLevel ? 0 : p.flow || 0;
       v.flow = flow;
       v.waterY = level;
       const vel = v.body.velocityAtPoint(point);

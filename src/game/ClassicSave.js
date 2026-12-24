@@ -1,8 +1,8 @@
 export const CLASSIC_GENERATOR = 12;
 
 // Soil cells, exact poses and checkpoint coordinates belong to the old geometry.
-export function moveToClassic(saved, storage, backupKey = 'endless-trophy.before-classic-plus') {
-  if (!saved || saved.generator === CLASSIC_GENERATOR) return saved;
+export function moveToClassic(saved, storage, backupKey = 'endless-trophy.before-classic-plus', target = CLASSIC_GENERATOR) {
+  if (!saved || saved.generator === target) return saved;
   try {
     if (!storage.getItem(backupKey)) storage.setItem(backupKey, JSON.stringify(saved));
   } catch {}

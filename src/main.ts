@@ -2,6 +2,9 @@ import { Landscape } from './audio/landscape.js';
 import labEngineUrl from '../engine-sound-lab/worklet.mjs?worker&url';
 import { vehicleEngine } from './audio/vehicle-engine-sound.mjs';
 import { CLASSIC_GENERATOR, moveToClassic } from './game/ClassicSave.js';
+import { TECHNICAL_GENERATOR, technicalTimeline } from './game/TechnicalRoute.js';
+import { refitVehicle } from './game/FieldGarage.js';
+import { validate as validateBuild } from './game/Parts.js';
 import {current as applyCurrent} from './game/Current.js';
 import { wash, collect, coat } from './game/Grime.js';
 import { rescue, localReset } from './game/Recovery.js';
@@ -95,7 +98,7 @@ let physics,
   world,
   chunkManager;
 const worldParams = new URLSearchParams(location.search);
-const comparisonWorld = ['legacy','natural','classic'].includes(worldParams.get('world')) ? worldParams.get('world') : null;
+const comparisonWorld = ['legacy','natural','classic','technical'].includes(worldParams.get('world')) ? worldParams.get('world') : null;
 const comparisonSeed = Number(worldParams.get('seed') || 2718) >>> 0;
 const saveManager = new SaveManager(localStorage, comparisonWorld
   ? 'endless-trophy.test.' + comparisonWorld + '.' + comparisonSeed : undefined);
@@ -293,9 +296,9 @@ try {
   kits = JSON.parse(localStorage.getItem('et-garage') || '{}') || {};
 } catch {}
 let beams;
-function buildCar() {
+function buildCar(keepTrail = false) {
   const model = rig(physics);
-  spray = trail(worldRoot);
+  if (!keepTrail) spray = trail(worldRoot);
   carRoot = model.root;
   wheelVisuals = model.wheels;
   for (const item of wheelVisuals) item.skin = tyreSkin(item.wheel, physics.tire.radius);
@@ -610,7 +613,7 @@ let config = { ...stock },
   testIndex = null,
   labSpawn,
   yardStart = null,
-  toastTimer;
+  toastTimer, fieldGarage = false;
 const sections = {
   1: 'Промоины',
   2: 'Брёвна',
@@ -686,10 +689,10 @@ function previewCar() {
       previewCar();
     },
     () => {
-      toLab = true;
-      $('#depart').click();
+      if (!fieldGarage) { toLab = true; $('#depart').click(); }
     },
   );
+  if (fieldGarage) $('#trackTest').hidden = true;
   coat(m, p.id);
   preview = m.root;
   const f = p.profile,
@@ -732,13 +735,48 @@ function openPrep() {
   $('#rim').textContent = 'Диски';
   document.body.classList.add('preparing');
   $('#prep').hidden = $('#rotateHint').hidden = false;
-  $('#depart').textContent = gameMode === 'lab' ? 'На полигон' : 'В путь';
+  $('#depart').textContent = fieldGarage ? 'Применить на месте' : gameMode === 'lab' ? 'На полигон' : 'В путь';
+  $('#car').disabled = fieldGarage;
+  $('#fieldError').hidden = true;
   previewCar();
 }
+function openFieldGarage() {
+  if (title || paused || gameMode !== 'journey') return;
+  if (vehicle.vel.length()>.55 || vehicle.angVel.length()>.32) return message('Остановись, прежде чем открывать гараж');
+  fieldGarage = true;
+  setPaused(true);
+  openPrep();
+}
+function applyFieldGarage() {
+  const hint=$('#fieldError');
+  try {
+    if (draft.id!==config.id) throw Error('Эта сборка для другой машины. Выбери сборку для текущей машины.');
+    const next=validateBuild(draft), params=configure(next), old=vehicle;
+    const d=old.drivetrain, drive={low:d.range==='low',locked:together(d.requested??d.frontLock),rwd:d.rwd};
+    const c=chunkManager.chunks.get(chunkManager.originIndex-Math.round(old.pos.z/60));
+    const soft=old.wheels.some(w=>w.contact&&(w.surf?.mud||w.surf?.name==='Water'))||
+      !!c?.plan.muddy(old.pos.x,old.pos.z-c.centerZ)||old.waterY!=null;
+    const result=refitVehicle(RAPIER,world,old,params,{soft});
+    if(!result.vehicle)throw Error(result.why);
+    vehicle=result.vehicle;physics=params;config=next;
+    fitTyres(physics);vehicle.setFan(prefs.mode,prefs);vehicle.arcadeAuto=true;
+    vehicle.drivetrain.setSelector('D');vehicle.drivetrain.startEngine();selectDrive(vehicle,drive.low,drive.locked);
+    if(drive.rwd&&physics.drive.layout==='parttime')vehicle.drivetrain.toggleRwd(0);
+    const geos=new Set(),mats=new Set();
+    carRoot.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)geos.add(o.geometry);if(o.material)mats.add(o.material);});
+    worldRoot.remove(carRoot);for(const g of geos)g.dispose();for(const m of mats)if(!Array.isArray(m))m.dispose();
+    buildCar(true);driveHUD();prev.copy(vehicle.pos);prevQ.copy(vehicle.quat);
+    kits[config.id]=config;try{localStorage.setItem('et-garage',JSON.stringify(kits));localStorage.setItem('et-kit',JSON.stringify(config));}catch{}
+    closePrep();saveProgress(true);
+    message(result.lifted?'Сборка применена · скорректирован просвет':'Сборка применена на месте');
+  }catch(e){hint.textContent=e.message;hint.hidden=false;}
+}
 function closePrep() {
+  const wasField=fieldGarage;fieldGarage=false;
   clearPreview();
   document.body.classList.remove('preparing');
   $('#prep').hidden = $('#rotateHint').hidden = true;
+  if(wasField)setPaused(false);
 }
 function bindExtras() {
   $('#garageZoom').oninput = (e) => (garageZoom = Number(e.target.value));
@@ -783,12 +821,14 @@ function bindExtras() {
       previewCar();
     };
   $('#testSetup').onclick = $('#newJourney').onclick = openPrep;
+  $('#fieldGarage').onclick = openFieldGarage;
   $('#factory').onclick = () => {
     draft = kit(draft.id);
     previewCar();
   };
   $('#cancelPrep').onclick = closePrep;
   $('#depart').onclick = () => {
+    if(fieldGarage){applyFieldGarage();return;}
     config = { ...draft };
     kits[config.id] = config;
     try {
@@ -849,6 +889,15 @@ function addStats(dt, chunk) {
   }
   const z = v.pos.z - chunk.centerZ,
     i = chunk.index;
+  if(chunk.plan.technicalPlus){
+    const stage=chunk.plan.stageAt(z), station=journey.originIndex*60-v.pos.z+30;
+    if(v.waterY!=null&&stage.type==='ford'&&a.lastTechnicalFord!==stage.id){a.rivers++;a.lastTechnicalFord=stage.id;}
+    if(stage.difficulty>=2 && station-stage.start<8)a.technicalStarted=stage.id;
+    if(stage.difficulty>=2 && stage.end-station<6 && a.technicalStarted===stage.id && v.up.y>.7 && a.technicalDone!==stage.id){
+      a.technicalDone=stage.id;a.technicalCount=(a.technicalCount||0)+1;
+    }
+    return;
+  }
   if (!chunk.plan.classicPlus && chunk.plan.riverAt?.(v.pos.x,z) && v.waterY != null && a.lastNaturalRiver !== i) {
     a.rivers++;
     a.lastNaturalRiver=i;
@@ -869,7 +918,7 @@ function statsPanel() {
     Пробег: Math.round(a.metres) + ' м',
     Максимум: Math.floor(journey.progress) + ' м',
     Реки: a.rivers,
-    'Сложные секции': a.done.length + (a.previousSections || 0),
+    'Сложные секции': a.done.length + (a.previousSections || 0) + (a.technicalCount || 0),
     'Набор высоты': Math.floor(a.climb) + ' м',
     Перевороты: a.rolls,
   })
@@ -892,10 +941,20 @@ function startWorld(mode, saved = null) {
     yardStart = null;
   }
   if (saved) config = kit(saved.config?.id, saved.config);
-  const classicPlus = mode === 'journey' && comparisonWorld !== 'legacy';
-  const migrate = classicPlus && saved && saved.generator !== CLASSIC_GENERATOR;
-  if (migrate) saved = moveToClassic(saved, localStorage, 'endless-trophy.before-classic-plus.' + (comparisonWorld ? comparisonWorld + '.' + comparisonSeed : 'journey'));
-  const legacy = !classicPlus && saved && ![4,8,9,11].includes(saved.generator);
+  const technicalPlus = mode === 'journey' && !['legacy','classic'].includes(comparisonWorld);
+  const classicPlus = mode === 'journey' && comparisonWorld === 'classic';
+  const worldGenerator=technicalPlus?TECHNICAL_GENERATOR:CLASSIC_GENERATOR;
+  const migrate = (classicPlus||technicalPlus) && saved && saved.generator !== worldGenerator;
+  if (migrate) {
+    const oldStation = (Number.isFinite(saved.distance) ? saved.distance : 0) + 30;
+    saved = moveToClassic(saved, localStorage, 'endless-trophy.before-technical.' + (comparisonWorld ? comparisonWorld + '.' + comparisonSeed : 'journey'),worldGenerator);
+    if(technicalPlus){
+      const quiet=technicalTimeline(saved.seed).chapter(Math.floor(oldStation/300)).filter(s=>s.difficulty===0)
+        .map(s=>Math.max(s.start+8,Math.min(s.end-8,oldStation))).sort((a,b)=>Math.abs(a-oldStation)-Math.abs(b-oldStation))[0];
+      saved.distance=quiet-30;
+    }
+  }
+  const legacy = !classicPlus && !technicalPlus && saved && ![4,8,9,11].includes(saved.generator);
   if (legacy) {
     try {
       if (!localStorage.getItem('et-backup-v03')) localStorage.setItem('et-backup-v03', JSON.stringify(saved));
@@ -921,7 +980,7 @@ function startWorld(mode, saved = null) {
       ? testIndex * 60 - (station === null ? 25 : station === 7 ? 23 : 16)
       : resuming
         ? saved.distance || 0
-        : classicPlus ? -24 : 0;
+        : (classicPlus||technicalPlus) ? -24 : 0;
   const storedOrigin = resuming ? saved.originIndex || 0 : 0;
   const originIndex =
     testIndex !== null ? testIndex : resuming ? Math.floor((distance + 30) / WORLD_CONFIG.chunkLength) : 0;
@@ -961,7 +1020,7 @@ function startWorld(mode, saved = null) {
       root: worldRoot,
       seed,
       originIndex,
-      classicPlus,
+      classicPlus,technicalPlus,
       history: resuming ? saved.soil || [] : [],
 
       travel: mode==="journey", legacyCenter: journey.legacyCenter,
@@ -1016,10 +1075,11 @@ function startWorld(mode, saved = null) {
   if (!controls) controls = createControls();
   else controls.reset();
   $('#readout').textContent = '0 km/h';
+  $('#fieldGarage').hidden = mode!=='journey';
   $('#teleport').disabled = mode !== 'lab';
   $('#teleport').hidden = mode !== 'lab';
-  $('.brand span').textContent = mode === 'journey' ? (classicPlus ? '· CLASSIC+' : '· LEGACY') : '· PHYSICS LAB';
-  $('#journeyTitle').textContent = mode === 'journey' ? (classicPlus ? 'ЛЕСНОЕ ПУТЕШЕСТВИЕ · КЛАССИКА+' : 'ЛЕСНОЕ ПУТЕШЕСТВИЕ') : 'ИСПЫТАТЕЛЬНЫЙ ПОЛИГОН';
+  $('.brand span').textContent = mode === 'journey' ? (technicalPlus ? '· TECHNICAL JOURNEY' : classicPlus ? '· CLASSIC+' : '· LEGACY') : '· PHYSICS LAB';
+  $('#journeyTitle').textContent = mode === 'journey' ? (technicalPlus ? 'ТЕХНИЧЕСКОЕ ПУТЕШЕСТВИЕ' : classicPlus ? 'ЛЕСНОЕ ПУТЕШЕСТВИЕ · КЛАССИКА+' : 'ЛЕСНОЕ ПУТЕШЕСТВИЕ') : 'ИСПЫТАТЕЛЬНЫЙ ПОЛИГОН';
   $('#labToggle').textContent = mode === 'journey' ? 'ПОЛИГОН' : 'ПУТЕШЕСТВИЕ';
   $('#pauseLayer').hidden = true;
   $('#telemetry').hidden = true;
@@ -1046,7 +1106,7 @@ function saveProgress(force = false) {
   if (!force && Math.abs(distance - (journey.lastSavedDistance ?? -1e9)) < 1.5) return;
   journey.lastSavedDistance = distance;
   saveManager.save({
-    generator: chunkManager.classicPlus ? CLASSIC_GENERATOR : 8, legacyCenter: journey.legacyCenter,
+    generator: chunkManager.technicalPlus ? TECHNICAL_GENERATOR : chunkManager.classicPlus ? CLASSIC_GENERATOR : 8, legacyCenter: journey.legacyCenter,
     soil: chunkManager.snapshot(),
     config,
     stats: journey.stats,
@@ -1141,7 +1201,7 @@ function updateJourney(dt) {
   const index = Math.floor((distance + 30) / WORLD_CONFIG.chunkLength),
     chunk = chunkManager.chunks.get(index);
   if (!paused && gameMode === 'journey') addStats(dt, chunk);
-  $('#zoneName').textContent = chunk?.plan.label || 'ЛЕСНАЯ ДОРОГА';
+  $('#zoneName').textContent = chunk?.plan.stageAt?.(vehicle.pos.z-chunk.centerZ)?.title || chunk?.plan.label || 'ЛЕСНАЯ ДОРОГА';
   $('#distance').textContent =
     journey.progress < 1000
       ? Math.floor(journey.progress) + ' м'

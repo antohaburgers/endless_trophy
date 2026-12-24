@@ -95,6 +95,11 @@ export function garage(root, c, P, set, test) {
       (v) => v && patch({ diff0: v, diff1: v }),
     );
     field(root, groups.Колёса.pressure, t.pressure, (v) => patch({ pressure: v }));
+    for(const i of [0,1]){
+      const group=groups[i?'Задний':'Передний'], axle=P.axles[i];
+      field(root,group['bump'+i],axle.bump,(v)=>patch({['bump'+i]:v}));
+      field(root,group['rebound'+i],axle.rebound,(v)=>patch({['rebound'+i]:v}));
+    }
     el(root, 'small', 'Профили меняют ход, пружины и демпфирование мостов.');
   } else if (page === 'Engine Lab') motorMenu(root, c, refresh, true);
   else if (page === 'Мои сборки') library(root, 'build', () => c, set, validate);

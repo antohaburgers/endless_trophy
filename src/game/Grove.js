@@ -5,7 +5,8 @@ import { mulberry32 } from '../world/noise.js';
 const dummy = new T.Object3D(),
   color = new T.Color();
 export function terrainColor(plan, x, z, h, n) {
-  const { type, routeAtZ, mud, riverZ, index } = plan;
+  const { riverZ,index } = plan;
+  const type = plan.appearanceAt?.(x,z,n) ?? plan.type;
   const Z = z - index * 60;
   const wave = Math.sin(2.7 * x + Z) * Math.cos(Z * 2.5 - x * 0.74),
     moss = Math.cos(x * 1.55 - Z * 0.85) * Math.sin(x * 0.41 + Z * 0.79);
@@ -155,7 +156,7 @@ export function decorate(group, plan) {
       z = rand() * 59.8 - 29.9,
       y = H(x, z);
     if (plan.geography && rand() < .58*plan.geography(x,z,2)) continue;
-    if (plan.riverAt?.(x,z,y)) continue;
+    if (plan.riverAt?.(x,z,y) || plan.technicalWet&&plan.technicalWaterAt(x,z,y)) continue;
     const d = plan.near(x, z).d;
     if (riverZ !== null && Math.abs(z - riverZ) < plan.span / 2 + 1) continue;
     if (d < (plan.exploration ? plan.near(x,z).w : type === 'field' ? 0.78 : 2.2) || i % 6 === 0) {
