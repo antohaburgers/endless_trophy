@@ -30,6 +30,7 @@ const w = {
   sink: 0.5,
   slipVel: 0,
   material: "mud",
+  hub: { x: 0, y: 0, z: 0 },
 };
 const v = { speed: 0, R: 0.5, wheels: [w], drivetrain: { w: [0, 0, 0] } };
 function tick(scene = { forest: 1 }) {
@@ -45,6 +46,9 @@ tick();
 assert(
   calls.includes("mud") && calls.includes("clods") && calls.includes("suction"),
 );
+ctx.currentTime += 3;
+tick();
+assert(!calls.includes("clods") && !calls.includes("suction"));
 w.slipVel = v.drivetrain.w[2] = 0;
 tick({ water: {}, flow: 2 });
 assert(calls.includes("rapids") && !calls.includes("mud"));
@@ -52,7 +56,8 @@ v.speed = 5;
 for (const id of terrain) {
   w.material = id;
   tick();
-  assert(calls.includes(id), id);
+  if (id === "wet") assert(calls.includes("mud") && calls.includes("dirt"));
+  else assert(calls.includes(id), id);
 }
 console.log(
   clips.length,
@@ -60,3 +65,12 @@ console.log(
   bytes,
   "bytes. Surface, spin, idle and river checks passed.",
 );
+
+v.wheels = Array.from({ length: 4 }, (_, i) => ({
+  ...w,
+  i,
+  material: "grass",
+}));
+v.drivetrain.w = [0, 0, 10, 10, 10, 10];
+tick();
+assert.equal(calls.filter((id) => id === "grass").length, 1);

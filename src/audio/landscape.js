@@ -91,14 +91,10 @@ export class Landscape extends Environment {
       const c = manager.chunks.get(
         manager.originIndex - Math.round(v.pos.z / 60),
       );
-      if (c && brush(c, v.pos))
-        this.hit(
-          Math.random() < 0.25 ? "twig" : "brush",
-          "land",
-          0.21,
-          v.pos,
-          0.65,
-        );
+      const inside = !!c && brush(c, v.pos);
+      const entered = inside && !this.insideBrush;
+      this.insideBrush = inside;
+      if (entered) this.hit("brush", "land", 0.11, v.pos, 0.65);
     }
     if (!(this.cool.scrape > t)) {
       for (const col of v.chassisColliders) {

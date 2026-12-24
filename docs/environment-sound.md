@@ -4,7 +4,9 @@ Open Settings → Environment Sound Lab or visit environment-lab.html in the dep
 
 ## Audio and signals
 
-The 34 MP3 assets are original OpenAI Sound effects generated for Endless Trophy. Timed field and foley recordings were split, high-pass filtered at 55 Hz, RMS adjusted with peak headroom and encoded at 24 kHz. Stereo zones use 80 kbps and local sounds use mono 48 kbps. Individual named sounds are creative targets from the cue sheet. A listening pass on device is still needed. The mixer prepares overlapping cuts from each surface recording, crossfades loop seams and varies start, pitch and level. These are variations of a shared recording.
+The 33 MP3 assets are independent OpenAI Sound recordings processed at 24 kHz. Each clip has a single subject. The four stereo zones use 88 kbps and the mono effects use 64 kbps. Filters vary by material. Continuous sounds use long loops with crossfaded boundaries, randomized entry and subtle speed variation. Impacts play from their onset.
+
+Wheel loads contribute to one energy-weighted source per material. Damp soil blends dry dirt with mud. Swamp contact combines sloshing water and quiet bubbles. Mud suction and ejection are triggered on entry into deep mud and the onset of wheelspin with hysteresis. Shrubs trigger once on entry.
 
 The game shares its existing context and engine output settings. Up to 16 gain/pan paths serve reusable decoded buffers. Source nodes are single-use. The listener uses the camera's world position and horizontal projection of its right vector. A sparse bank search runs every 280 ms. Narrow streams can fall between samples. Distant zones blend through gain automation.
 

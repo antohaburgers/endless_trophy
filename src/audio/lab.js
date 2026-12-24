@@ -1,7 +1,7 @@
 import { Environment, clips, zones, terrain } from "./environment.js";
 const $ = (id) => document.getElementById(id);
 const titles =
-  "Лес|Луг|Болото|Горы|Грунт|Гравий|Камни|Трава|Песок|Влажный грунт|Грязь|Топь|Лужа|Брод|Брёвна|Берег|Ручей|Река|Пороги|Всасывание|Комья|Всплеск|Капли|Ветки|Кусты|Бревно|Ствол|Дятел|Утки|Осыпь|Подвеска|Отбойник|Днище|Трос|Лебёдка".split(
+  "Лес|Луг|Болото|Горы|Грунт|Гравий|Камни|Трава|Песок|Грязь|Топь|Лужа|Брод|Брёвна|Берег|Ручей|Река|Пороги|Всасывание|Комья|Всплеск|Капли|Ветки|Кусты|Бревно|Ствол|Дятел|Утки|Осыпь|Подвеска|Отбойник|Днище|Трос|Лебёдка".split(
     "|",
   );
 function select(panel, id, list) {
@@ -9,7 +9,12 @@ function select(panel, id, list) {
   el.id = id;
   el.ariaLabel = $(panel).querySelector("h2").textContent;
   for (const name of list)
-    el.add(new Option(titles[clips.indexOf(name)], name));
+    el.add(
+      new Option(
+        name === "wet" ? "Влажный грунт" : titles[clips.indexOf(name)],
+        name,
+      ),
+    );
   $(panel).append(el);
 }
 select("drive", "surface", terrain);

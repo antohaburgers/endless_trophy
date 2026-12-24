@@ -3,7 +3,7 @@ export const terrain =
   "dirt gravel rock grass sand wet mud swamp puddle deep wood".split(" ");
 export const clips = [
   ...zones,
-  ...terrain,
+  ...terrain.filter((id) => id !== "wet"),
   ..."lake brook river rapids suction clods splash drip twig brush trunk pecker duck fall spring bump scrape cable winch".split(
     " ",
   ),
@@ -52,22 +52,11 @@ export class Environment {
             );
             if (!res.ok) throw Error(res.status);
             const b = await this.ctx.decodeAudioData(await res.arrayBuffer());
-            // Cut two different takes from the texture before processing its seam.
-            const takes = [];
-            if (terrain.includes(id)) {
-              const size = Math.floor(b.length * 0.55);
-              for (const offset of [0, b.length - size]) {
-                const part = this.ctx.createBuffer(1, size, b.sampleRate);
-                part.copyToChannel(
-                  b.getChannelData(0).subarray(offset, offset + size),
-                  0,
-                );
-                takes.push({ b: part, start: seam(part) });
-              }
-            }
-            const start = seam(b);
-            if (id !== "wood" || !takes.length) takes.push({ b, start });
-            this.bank[id] = { b, takes };
+            const loop =
+              zones.includes(id) ||
+              (terrain.includes(id) && id !== "wood") ||
+              ["lake", "brook", "river", "rapids", "winch"].includes(id);
+            this.bank[id] = { b, start: loop ? seam(b) : 0 };
           } catch (e) {
             console.warn("Environment", id, e);
           }
@@ -95,7 +84,7 @@ export class Environment {
     if (!s) {
       s = this.slots.find((v) => !v.src);
       if (!s) return;
-      const asset = entry.takes[Math.floor(random() * entry.takes.length)];
+      const asset = entry;
       const src = this.ctx.createBufferSource();
       Object.assign(s, { id, src, once, rate: 0.955 + random() * 0.09 });
       this.active.set(key, s);
@@ -116,12 +105,12 @@ export class Environment {
       };
       src.start(
         t,
-        once
-          ? random() * 0.12
-          : asset.start + random() * (asset.b.duration - asset.start),
+        once ? 0 : asset.start + random() * (asset.b.duration - asset.start),
       );
       if (once) {
-        s.end = t + once;
+        s.end =
+          t +
+          Math.min(asset.b.duration / (rate * s.rate), Math.max(once, 1.05));
         src.stop(s.end + 0.1);
       }
     }
@@ -131,7 +120,7 @@ export class Environment {
     s.gain.gain.setTargetAtTime(
       volume,
       t,
-      once ? 0.012 : bus === "nature" ? 0.52 : 0.065,
+      once ? 0.008 : bus === "nature" ? 0.6 : 0.12,
     );
   }
   hit(id, bus, level, pos, delay = 0.5, len = 0.55) {
@@ -144,7 +133,7 @@ export class Environment {
       bus,
       level * (0.8 + random() * 0.2),
       pos,
-      0.88 + random() * 0.24,
+      0.94 + random() * 0.12,
       len,
     );
   }
@@ -189,6 +178,7 @@ export class Environment {
       this.play("bank" + id, id, "water", 0.34 + 0.1 * flow, water);
       if (flow) this.play("shore", "lake", "water", 0.12, water, 0.85);
     }
+    this.bird ??= t + 8 + random() * 9;
     if (!(this.bird > t)) {
       this.bird = t + 6 + random() * 17;
       const list = water
@@ -203,7 +193,7 @@ export class Environment {
       this.hit(
         list[Math.floor(random() * list.length)],
         "nature",
-        0.13,
+        0.085,
         water || {
           x: cam.x + random() * 28 - 14,
           z: cam.z + random() * 24 - 12,
@@ -214,6 +204,11 @@ export class Environment {
     }
     const speed = Math.abs(v.speed);
     let submerged = false;
+    // Aggregate contact energy before starting voices. Four tyres on one
+    // material should not produce four copies of the same recording.
+    const beds = new Map();
+    let wetSpeed = 0;
+
     for (const w of v.wheels) {
       const last = this.prev.get(w) || {};
       const delta = w.c - last.c;
@@ -251,70 +246,120 @@ export class Environment {
       const wet = id === "deep" || id === "puddle";
       const soil = id === "mud" || id === "swamp";
       const load = clamp((w.FnAvg || 0) / 5200);
-      const level = 0.24 * Math.sqrt(motion) * (0.4 + 0.6 * load);
+      const level = Math.sqrt(motion) * (0.52 + 0.48 * load);
       const p = w.hub;
       this.prev.set(w, { c: w.c, id, contact: w.contact });
       if (wet) submerged = true;
-      if (w.contact && delta > 0.018 && w.c >= w.axle.p.travel - 0.01)
-        this.hit("bump", "mechanics", 0.29, p);
-      else if (Math.abs(delta) > 0.045 && w.contact)
-        this.hit("spring", "mechanics", 0.11, p, 1.3);
+      const limit = w.axle?.p.travel;
+      if (
+        w.contact &&
+        delta > 0.03 &&
+        last.c < limit - 0.02 &&
+        w.c >= limit - 0.01
+      )
+        this.hit("bump", "mechanics", 0.16, p, 1.1);
+      else if (Math.abs(delta) > 0.075 && w.contact && last.contact)
+        this.hit("spring", "mechanics", 0.065, p, 2.4);
       if (!motion || (!w.contact && !wet)) continue;
       if (id === "wood") {
-        if (last.id !== id || !last.contact || w.material === "wood")
-          this.hit(id, "land", level * 2, p, 0.22);
+        if (last.id !== id || !last.contact)
+          this.hit(id, "land", 0.21 * level, p, 0.35);
         continue;
       }
-      this.play(
-        w.i + id,
-        id,
-        wet ? "water" : "land",
-        level * (soil ? this.p.mud * (1 + sink) : wet ? 1 + clamp(depth) : 1),
-        p,
-        0.72 + motion * 0.48 + slip * 0.16 - (soil ? sink * 0.18 : 0),
-      );
-      if (soil) {
+      const m = beds.get(id) || {
+        energy: 0,
+        x: 0,
+        y: 0,
+        z: 0,
+        depth: 0,
+        sink: 0,
+        slip: 0,
+        motion: 0,
+        wet,
+        soil,
+      };
+      const e = level * level;
+      m.energy += e;
+      m.x += p.x * e;
+      m.y += (p.y ?? 0) * e;
+      m.z += p.z * e;
+      m.depth = Math.max(m.depth, depth);
+      m.sink = Math.max(m.sink, sink);
+      m.slip = Math.max(m.slip, slip);
+      m.motion = Math.max(m.motion, motion);
+      beds.set(id, m);
+    }
+    const count = Math.max(1, v.wheels.length);
+    let strongestMud = null;
+    for (const [id, m] of beds) {
+      const { energy, wet, soil, depth, sink, slip, motion } = m;
+      const point = { x: m.x / energy, y: m.y / energy, z: m.z / energy };
+      const level =
+        Math.sqrt(energy / count) *
+        (soil
+          ? this.p.mud * (0.37 + 0.19 * sink)
+          : wet
+            ? 0.32 + 0.14 * clamp(depth)
+            : id === "grass"
+              ? 0.24
+              : 0.34);
+      const rate = soil
+        ? 0.78 + 0.14 * motion + 0.15 * slip - 0.13 * sink
+        : 0.88 + 0.18 * motion + 0.06 * slip;
+      if (id === "wet") {
+        this.play("damp-base", "dirt", "land", level * 0.57, point, 0.91);
+        this.play(
+          "damp-soil",
+          "mud",
+          "land",
+          level * 0.52 * this.p.mud,
+          point,
+          0.94,
+        );
+        continue;
+      }
+      if (id === "swamp") {
+        this.play("roll-swamp", id, "land", level * 0.36, point, 0.97);
+        this.play(
+          "marsh-water",
+          "deep",
+          "land",
+          level * 0.64,
+          point,
+          0.9 + motion * 0.08,
+        );
+      } else
+        this.play("roll-" + id, id, wet ? "water" : "land", level, point, rate);
+      if (soil && (!strongestMud || energy > strongestMud.energy))
+        strongestMud = { ...m, level, point, id };
+      if (wet) wetSpeed = Math.max(wetSpeed, motion);
+    }
+    if (strongestMud) {
+      const { level, point, sink, slip, id } = strongestMud;
+      if (slip > 0.12 && id === "swamp")
         this.play(
           "peel",
-          "wet",
+          "mud",
           "land",
-          this.p.mud * level * (0.45 + slip),
-          v.pos,
-          0.76 + slip * 0.5,
+          level * slip * 0.42,
+          point,
+          0.86 + 0.18 * slip,
         );
-        if (sink > 0.25)
-          this.hit(
-            "suction",
-            "land",
-            this.p.mud * level * sink,
-            p,
-            1.3 - slip,
-            0.42,
-          );
-        if (slip > 0.28)
-          this.hit(
-            "clods",
-            "land",
-            this.p.mud * level,
-            p,
-            0.55 - 0.38 * slip,
-            0.27,
-          );
-        if (sink > 0.45)
-          this.play(
-            "ooze",
-            "swamp",
-            "land",
-            this.p.mud * level * sink,
-            v.pos,
-            0.8,
-          );
-        if (slip > 0.55)
-          this.hit("puddle", "land", this.p.mud * level, p, 0.6, 0.35);
-      }
-      if (wet && motion > 0.33)
-        this.hit("splash", "water", level, p, 0.85 - 0.5 * slip, 0.4);
-    }
+      if (sink > 0.42 && id !== "swamp")
+        this.play("ooze", "swamp", "land", level * sink * 0.21, point, 0.84);
+      // One accent at a change of state, never recurring on a timer.
+      if (sink > 0.25 && !this.sunk)
+        this.hit("suction", "land", level * 0.48, point, 1.6);
+      if (slip > 0.46 && !this.spinning)
+        this.hit("clods", "land", level * 0.48, point, 1.2);
+      if (slip > 0.66 && sink > 0.25)
+        this.play("spray", "puddle", "land", level * slip * 0.24, point, 0.89);
+      this.sunk = sink > (this.sunk ? 0.14 : 0.25);
+      this.spinning = slip > (this.spinning ? 0.19 : 0.46);
+    } else this.sunk = this.spinning = false;
+    if (wetSpeed > 0.6 && this.wetSpeed < 0.32)
+      this.hit("splash", "water", 0.16, v.pos, 1.4);
+    this.wetSpeed = wetSpeed;
     if (submerged !== this.wet && this.wet != null && speed > 0.12) {
       this.hit("splash", "water", submerged ? 0.4 : 0.22, v.pos, 0.6, 0.9);
       if (!submerged) this.hit("drip", "water", 0.23, v.pos, 2, 2.7);
@@ -327,7 +372,7 @@ export class Environment {
     this.force = rope.tension || 0;
     for (const s of this.active.values()) {
       if (s.once ? t > s.end : s.last < t) {
-        const fade = s.once ? 0.022 : zones.includes(s.id) ? 0.28 : 0.045;
+        const fade = s.once ? 0.022 : zones.includes(s.id) ? 0.28 : 0.08;
         s.gain.gain.setTargetAtTime(0, t, fade);
         if (!s.once && t - s.last > fade * 5) s.src.stop();
       }
