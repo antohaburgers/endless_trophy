@@ -1,12 +1,14 @@
+import { technicalLandscape,technicalPlan } from '../TechnicalTerrain.js';
 import { applyExploration, Exploration } from '../Exploration.js';
 import { naturalPlan } from '../NaturalWorld.js';
 import { bakeTerrain } from '../TerrainBake.js';
-let region;
+let region, techLand, techSeed;
 self.onmessage = ({data: message}) => {
   if(message.region){region=Object.assign(Object.create(Exploration.prototype),message.region);return;}
-  const {seed,index}=message;
-  const plan = naturalPlan(seed, index);
-  if(region)applyExploration(plan,region);
+  const {seed,index,technicalPlus}=message;
+  if(technicalPlus && (!techLand||techSeed!==seed)){techSeed=seed;techLand=technicalLandscape(seed);}
+  const plan = technicalPlus?technicalPlan(seed,index,techLand):naturalPlan(seed,index);
+  if(region&&!technicalPlus)applyExploration(plan,region);
   const steps = bakeTerrain(plan);
   let result;
   do {
@@ -15,13 +17,11 @@ self.onmessage = ({data: message}) => {
   const data = result.value;
   delete data.indices; // Fixed topology already exists on the receiving thread.
   self.postMessage({ ...data, index, field: plan.field }, [
-    plan.field.buffer,
+    ...(plan.field?[plan.field.buffer]:[]),
     data.vertices.buffer,
     data.colors.buffer,
     data.samples.buffer,
     data.wet.buffer,
-    data.wings.pos.buffer,
-    data.wings.rgb.buffer,
-    data.wings.faces.buffer,
+    ...(data.wings?[data.wings.pos.buffer,data.wings.rgb.buffer,data.wings.faces.buffer]:[]),
   ]);
 };

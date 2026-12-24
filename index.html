@@ -41,6 +41,7 @@
         <button id="hook">Трос</button>
         <button id="reset" type="button">СБРОС</button>
         <button id="labToggle" type="button">ПОЛИГОН</button>
+        <button id="fieldGarage" type="button" aria-label="Гараж на месте" title="Гараж на месте">🔧</button>
         <button id="pause" type="button" aria-label="Пауза">❚❚</button>
       </div>
     </header>
@@ -160,7 +161,7 @@
               <option value="1.25">Жёсткая</option>
             </select></label
           >
-          <button id="depart" class="primary">В путь</button>
+          <p id="fieldError" role="status" hidden></p><button id="depart" class="primary">В путь</button>
           <div class="row">
             <button id="rim">Диски</button><button id="factory">Сбросить</button
             ><button id="cancelPrep">Назад</button>

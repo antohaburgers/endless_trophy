@@ -1,3 +1,4 @@
+import { technicalLandscape, technicalPlan } from './TechnicalTerrain.js';
 import { classicLandscape, classicPlusPlan } from './ClassicPlus.js';
 import { applyExploration } from './Exploration.js';
 import { addFlags } from './FlagMesh.js';
@@ -30,16 +31,18 @@ export class ChunkManager {
     natural = false,
     exploration = null,
     classicPlus = false,
+    technicalPlus = false,
     legacyCenter = null,
     onSurfaceCount = null,
   }) {
-    Object.assign(this, { course, travel, legacyCenter, exploration, classicPlus });
+    Object.assign(this, { course, travel, legacyCenter, exploration, classicPlus, technicalPlus });
+    this.techLand = technicalPlus ? technicalLandscape(seed >>> 0) : null;
     this.classicLand = classicPlus ? classicLandscape(seed >>> 0) : null;
     this.halfWidth = natural ? 150 : 25;
     this.natural = natural;
     this.cache = new Map();
     this.requested = null;
-    if (natural && typeof Worker !== 'undefined') {
+    if ((natural || technicalPlus) && typeof Worker !== 'undefined') {
       this.worker = new Worker(new URL('./biomes/worker.js', import.meta.url), { type: 'module' });
       if (exploration) this.worker.postMessage({ region: { bins: exploration.bins, samples: exploration.samples, spawn: exploration.spawn } });
       this.worker.onmessage = ({ data }) => {
@@ -73,6 +76,7 @@ export class ChunkManager {
         opacity: 0.88,
         depthWrite: false,
       }),
+      technicalWater: new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,transparent:true,opacity:.8,depthWrite:false,roughness:.36,side:THREE.DoubleSide}),
       rock: new THREE.MeshStandardMaterial({ flatShading: true, color: 0x887e71, roughness: 1 }),
       peat: new THREE.MeshStandardMaterial({
         vertexColors: true,
@@ -138,7 +142,7 @@ export class ChunkManager {
       if (!this.chunks.has(next)) {
         if (this.worker && this.requested === null && !this.cache.has(next)) {
           this.requested = next;
-          this.worker.postMessage({ seed: this.seed, index: next });
+          this.worker.postMessage({ seed: this.seed, index: next, technicalPlus:this.technicalPlus });
         }
         if (!this.worker || this.cache.has(next)) this.stage(next);
       }
@@ -153,13 +157,13 @@ export class ChunkManager {
     const legacy =
       this.legacyCenter !== null &&
       Math.abs((pass ? index - slot + 8 : index) - this.legacyCenter) <= (pass ? 3 : 2);
-    const plan = this.classicPlus ? classicPlusPlan(this.seed, index, this.classicLand) : this.natural
+    const plan = this.technicalPlus ? technicalPlan(this.seed,index,this.techLand) : this.classicPlus ? classicPlusPlan(this.seed, index, this.classicLand) : this.natural
       ? naturalPlan(this.seed, index, this.cache.get(index)?.field)
       : makeChunkPlan(this.seed, index, { travel: this.travel && !legacy });
     if (this.exploration) applyExploration(plan,this.exploration);
     if (this.course && index === 3) this.course(plan);
     const data = this.cache.get(index) ?? (yield* bakeTerrain(plan));
-    if (this.natural) this.remember(index, { ...data, field: plan.field });
+    if (this.natural || this.technicalPlus) this.remember(index, { ...data, field: plan.field });
     return { ...data, plan };
   }
   remember(index, data) {
@@ -310,6 +314,7 @@ export class ChunkManager {
       disk.position.set(pool.x, pool.y, pool.z);
       group.add(disk);
     }
+    if (plan.technicalWet) this.addTechnicalWater(group,plan);
     if (plan.riverZ !== null) {
       const water = new T.Mesh(new T.PlaneGeometry(50, plan.span + 4, 80, 40), this.colors.water);
       const pos = water.geometry.attributes.position,
@@ -337,6 +342,27 @@ export class ChunkManager {
     this.chunks.set(index, { index, soil, plan, group, body, terrainCollider, centerZ, colliderHandles });
     if (this.onSurfaceCount) this.onSurfaceCount(this.colliderMap.size);
     return this.chunks.get(index);
+  }
+
+  addTechnicalWater(group,plan) {
+    // All overlapping wet shapes use one non-overlapping grid; each cell picks a single union level.
+    const pos=[],rgb=[], c=new THREE.Color();
+    const step=.75;
+    for(let z=-30;z<30;z+=step)for(let x=-15;x<15;x+=step){
+      const cx=x+step*.5,cz=z+step*.5;
+      if(!plan.waterBounds.some(([a,b,c,d])=>cx>=a&&cx<=b&&cz>=c&&cz<=d))continue;
+      const wet=plan.technicalWaterAt(cx,cz);
+      if(!wet)continue;
+      c.set(wet.kind==='bog'?0x66844a:wet.kind==='ford'?0x449487:0x826b4b);
+      for(const [a,b] of [[0,0],[0,1],[1,0],[1,0],[0,1],[1,1]]){
+        pos.push(x+a*step,wet.level+.012,z+b*step);rgb.push(c.r,c.g,c.b);
+      }
+    }
+    if(!pos.length)return;
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));g.computeVertexNormals();
+    group.add(new THREE.Mesh(g,this.colors.technicalWater));
   }
 
   addRiver(group, plan) {

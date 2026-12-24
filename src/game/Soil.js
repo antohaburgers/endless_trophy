@@ -31,7 +31,7 @@ export class Soil {
     // Bound the number of independent deformable Rapier patches in broad river valleys.
     // Remaining ground keeps its wet tyre material and shares the fixed terrain mesh.
     let selected;
-    if (plan.geography) {
+    if (plan.geography || plan.technicalPlus) {
       const tiles=[];
       for(let i=0;i<100;i+=5) for(let j=0;j<120;j+=5) {
         let count=0;
@@ -41,7 +41,7 @@ export class Soil {
           tiles.push({id:i*stride+j, score:n.d+(36-count)/36});
         }
       }
-      selected=new Set(tiles.sort((a,b)=>a.score-b.score).slice(0,40).map(t=>t.id));
+      selected=new Set(tiles.sort((a,b)=>a.score-b.score).slice(0,plan.technicalPlus?48:40).map(t=>t.id));
     }
     for (let i = 0; i < 100; i += 5)
       for (let j = 0; j < 120; j += 5) {
