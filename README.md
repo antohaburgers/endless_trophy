@@ -1,6 +1,6 @@
-# Endless Trophy — v0.9 · Natural World Engine
+# Endless Trophy · Classic+
 
-[Новый мир, seed 2718](https://antohaburgers.github.io/endless_trophy/?world=natural&seed=2718) · [Сравнение с v0.8](https://antohaburgers.github.io/endless_trophy/?world=legacy&seed=2718)
+[Играть](https://antohaburgers.github.io/endless_trophy/) · [Тест с фиксированным сидом](https://antohaburgers.github.io/endless_trophy/?world=classic&seed=76)
 
 Новые путешествия используют коридор шириной 300 м. Обычная кнопка «Продолжить» загружает версию генератора из сохранения. Каждая тестовая ссылка ведёт своё сохранение для указанного seed.
 
@@ -14,7 +14,7 @@
 
 [Гараж, физические параметры, скриншоты и испытания](docs/Garage.md)
 
-An off-road journey built around the v0.1 vehicle solver. Drive through a procedural forest corridor, take the branch you prefer, return along the route, or recover the vehicle from its last safe position. The original proving ground remains available from the pause menu.
+An off-road journey built around the v0.1 vehicle solver. The main journey follows a 50 m forest corridor with softer terrain, a continuous winding track, and a repeating rhythm of moderate challenges, harder passages, and rest sections. Each seeded chapter reshuffles the challenges, while the river fords stay short and shallow. The open-world roads and flag hunt are not part of the main journey. The original proving ground remains available from the pause menu.
 
 [Play Endless Trophy](https://antohaburgers.github.io/endless_trophy/)
 
@@ -42,7 +42,7 @@ Soft surfaces use a sparse 12.5 cm lattice, sampled for plastic flow at 20 Hz. E
 
 In the legacy generator, five 50 × 60 m terrain meshes share their surface with Rapier. Seeded section plans combine washouts, bogs, logging tracks, flowing rivers, meadows, slopes and linked mountain passes. Start a journey to configure the vehicle, rotate it by dragging and inspect the rims. Shift range or toggle LOCK at walking speed with low wheel slip. The pause menu includes statistics and a proving ground which does not replace the saved journey.
 
-Legacy journeys keep a backup and resume on a section approach. Add licensed MP3 files to public/music/ and rebuild. The build reads ID3 metadata and produces tracks.json. The player in Pause loads selected songs on demand.
+When continuing a save from a different world generator, Classic+ backs it up and restarts the vehicle on the current section approach. Seed, vehicle, drive settings, distance records and cumulative stats carry over; old-world coordinates and individual ruts do not. The test yard and isolated Route Lab are unchanged. Add licensed MP3 files to public/music/ and rebuild. The build reads ID3 metadata and produces tracks.json. The player in Pause loads selected songs on demand.
 
 ## Verification
 
@@ -84,3 +84,5 @@ The Cruiser body, wheels, trail effects, vegetation and app icon are original. V
 The mobile breakpoint in v0.2 hid the input at 926 px. Controls now default to visible on all device types. Choose Settings to disable touch controls. Pause to accept a pending update. Saves use the existing journey v1 key. The build embeds the Pages commit SHA in both worker and shell.
 
 The browser QA scenes can be generated with node tools/scenes.mjs. Each fixture is a journey v1 save for a disposable browser profile. Browser checks use Chromium with software WebGL. Physical iPhone Safari, installed iOS PWA and native GPU performance remain unmeasured.
+
+Classic+ regression: after restoring the source archive and installing dependencies, run `node tools/classic-plus-test.mjs` for chunk seams, water, save migration and a Rapier contact check.

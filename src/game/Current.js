@@ -22,7 +22,7 @@ export function current(manager, v, dt) {
       const x = point.x,
         z = point.z - centerZ;
       const level =
-        p.riverAt?.(x,z) ? p.waterLevel : p.riverZ !== null && Math.abs(z - p.riverZ) < p.span / 2 + 2
+        p.riverAt?.(x,z) ? p.waterLevel : p.classicPlus ? null : p.riverZ !== null && Math.abs(z - p.riverZ) < p.span / 2 + 2
           ? 0.34
           : p.pools.find((q) => ((x - q.x) / q.rx) ** 2 + ((z - q.z) / q.rz) ** 2 < 1)?.y;
       if (level == null) continue;

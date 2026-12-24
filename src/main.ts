@@ -1,8 +1,7 @@
 import { Landscape } from './audio/landscape.js';
 import labEngineUrl from '../engine-sound-lab/worklet.mjs?worker&url';
 import { vehicleEngine } from './audio/vehicle-engine-sound.mjs';
-import { Exploration } from './game/Exploration.js';
-import { showCompass } from './game/FlagCompass.js';
+import { CLASSIC_GENERATOR, moveToClassic } from './game/ClassicSave.js';
 import {current as applyCurrent} from './game/Current.js';
 import { wash, collect, coat } from './game/Grime.js';
 import { rescue, localReset } from './game/Recovery.js';
@@ -96,7 +95,7 @@ let physics,
   world,
   chunkManager;
 const worldParams = new URLSearchParams(location.search);
-const comparisonWorld = ['legacy','natural'].includes(worldParams.get('world')) ? worldParams.get('world') : null;
+const comparisonWorld = ['legacy','natural','classic'].includes(worldParams.get('world')) ? worldParams.get('world') : null;
 const comparisonSeed = Number(worldParams.get('seed') || 2718) >>> 0;
 const saveManager = new SaveManager(localStorage, comparisonWorld
   ? 'endless-trophy.test.' + comparisonWorld + '.' + comparisonSeed : undefined);
@@ -850,7 +849,7 @@ function addStats(dt, chunk) {
   }
   const z = v.pos.z - chunk.centerZ,
     i = chunk.index;
-  if (chunk.plan.riverAt?.(v.pos.x,z) && v.waterY != null && a.lastNaturalRiver !== i) {
+  if (!chunk.plan.classicPlus && chunk.plan.riverAt?.(v.pos.x,z) && v.waterY != null && a.lastNaturalRiver !== i) {
     a.rivers++;
     a.lastNaturalRiver=i;
   }
@@ -870,7 +869,7 @@ function statsPanel() {
     Пробег: Math.round(a.metres) + ' м',
     Максимум: Math.floor(journey.progress) + ' м',
     Реки: a.rivers,
-    'Сложные секции': a.done.length,
+    'Сложные секции': a.done.length + (a.previousSections || 0),
     'Набор высоты': Math.floor(a.climb) + ' м',
     Перевороты: a.rolls,
   })
@@ -893,7 +892,10 @@ function startWorld(mode, saved = null) {
     yardStart = null;
   }
   if (saved) config = kit(saved.config?.id, saved.config);
-  const legacy = saved && ![4,8,9,11].includes(saved.generator);
+  const classicPlus = mode === 'journey' && comparisonWorld !== 'legacy';
+  const migrate = classicPlus && saved && saved.generator !== CLASSIC_GENERATOR;
+  if (migrate) saved = moveToClassic(saved, localStorage, 'endless-trophy.before-classic-plus.' + (comparisonWorld ? comparisonWorld + '.' + comparisonSeed : 'journey'));
+  const legacy = !classicPlus && saved && ![4,8,9,11].includes(saved.generator);
   if (legacy) {
     try {
       if (!localStorage.getItem('et-backup-v03')) localStorage.setItem('et-backup-v03', JSON.stringify(saved));
@@ -914,14 +916,12 @@ function startWorld(mode, saved = null) {
       : resuming
         ? saved.seed
         : comparisonWorld ? comparisonSeed : (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-  const exploration = mode==='journey' && (resuming ? saved.generator===11 : comparisonWorld!=='legacy')
-    ? new Exploration(seed,saved?.flags) : null;
   const distance =
     testIndex !== null
       ? testIndex * 60 - (station === null ? 25 : station === 7 ? 23 : 16)
       : resuming
         ? saved.distance || 0
-        : -(exploration?.spawn.z ?? 0);
+        : classicPlus ? -24 : 0;
   const storedOrigin = resuming ? saved.originIndex || 0 : 0;
   const originIndex =
     testIndex !== null ? testIndex : resuming ? Math.floor((distance + 30) / WORLD_CONFIG.chunkLength) : 0;
@@ -961,9 +961,9 @@ function startWorld(mode, saved = null) {
       root: worldRoot,
       seed,
       originIndex,
-      exploration,
+      classicPlus,
       history: resuming ? saved.soil || [] : [],
-      natural: mode==="journey" && (resuming ? [9,11].includes(saved.generator) : comparisonWorld!=="legacy"),
+
       travel: mode==="journey", legacyCenter: journey.legacyCenter,
       course: station === null ? null : course(station),
     });
@@ -978,14 +978,14 @@ function startWorld(mode, saved = null) {
     const routeZ = localZ - chunkManager.localCenter(globalChunk);
     const x = plan.routeAtZ(routeZ),
       y = plan.heightAt(x, routeZ) + 0.06;
-    spawn = resuming && !legacy ? { ...saved.position, z: saved.position.z + localShift } : { x, y, z: localZ };
+    spawn = resuming && !legacy && !migrate ? { ...saved.position, z: saved.position.z + localShift } : { x, y, z: localZ };
     yaw = resuming ? saved.yaw || 0 : 0;
   } else {
     buildTestGround();
     if (yardStart) spawn = { ...yardStart };
   }
   physics = configure(config);
-  if (!resuming || legacy) spawn.y += physics.lift + physics.tire.radius - 0.42 + 0.07;
+  if (!resuming || legacy || migrate) spawn.y += physics.lift + physics.tire.radius - 0.42 + 0.07;
   labSpawn = { ...spawn };
   const surfaceAt = (col, p) =>
     chunkManager
@@ -1018,8 +1018,8 @@ function startWorld(mode, saved = null) {
   $('#readout').textContent = '0 km/h';
   $('#teleport').disabled = mode !== 'lab';
   $('#teleport').hidden = mode !== 'lab';
-  $('.brand span').textContent = mode === 'journey' ? '· ENDLESS EXPLORATION' : '· PHYSICS LAB';
-  $('#journeyTitle').textContent = mode === 'journey' ? 'ЛЕСНОЕ ПУТЕШЕСТВИЕ' : 'ИСПЫТАТЕЛЬНЫЙ ПОЛИГОН';
+  $('.brand span').textContent = mode === 'journey' ? (classicPlus ? '· CLASSIC+' : '· LEGACY') : '· PHYSICS LAB';
+  $('#journeyTitle').textContent = mode === 'journey' ? (classicPlus ? 'ЛЕСНОЕ ПУТЕШЕСТВИЕ · КЛАССИКА+' : 'ЛЕСНОЕ ПУТЕШЕСТВИЕ') : 'ИСПЫТАТЕЛЬНЫЙ ПОЛИГОН';
   $('#labToggle').textContent = mode === 'journey' ? 'ПОЛИГОН' : 'ПУТЕШЕСТВИЕ';
   $('#pauseLayer').hidden = true;
   $('#telemetry').hidden = true;
@@ -1046,8 +1046,7 @@ function saveProgress(force = false) {
   if (!force && Math.abs(distance - (journey.lastSavedDistance ?? -1e9)) < 1.5) return;
   journey.lastSavedDistance = distance;
   saveManager.save({
-    flags: chunkManager.exploration ? [...chunkManager.exploration.collected] : undefined,
-    generator: chunkManager.exploration ? 11 : chunkManager.natural ? 9 : 8, legacyCenter: journey.legacyCenter,
+    generator: chunkManager.classicPlus ? CLASSIC_GENERATOR : 8, legacyCenter: journey.legacyCenter,
     soil: chunkManager.snapshot(),
     config,
     stats: journey.stats,
@@ -1524,16 +1523,6 @@ function frame(now) {
     }
     camera.lookAt(target);
   }
-  const region = !title && !preview && gameMode==='journey' && chunkManager?.exploration;
-  if(region && !paused && now >= (journey.nextFlagUpdate || 0)){
-    journey.nextFlagUpdate=now+250;
-    if(region.updateFlags(vehicle.pos.x,30+currentDistance())){
-      for(const c of chunkManager.chunks.values())
-        for(const f of c.group.userData.flags || []) f.mesh.visible=!region.collected.has(f.id);
-      saveProgress(true);
-    }
-  }
-  showCompass(region,camera,vehicle.pos.x,region ? 30+currentDistance() : 0);
   sun.position.copy(vehicle.pos).add(new THREE.Vector3(-12, 19, 7));
   sun.target.position.copy(vehicle.pos);
   if (chunkManager) {
