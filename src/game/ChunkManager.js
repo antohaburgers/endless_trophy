@@ -1,3 +1,4 @@
+import { classicLandscape, classicPlusPlan } from './ClassicPlus.js';
 import { applyExploration } from './Exploration.js';
 import { addFlags } from './FlagMesh.js';
 import { bakeTerrain, surfaceNames, terrainIndices } from './TerrainBake.js';
@@ -28,10 +29,12 @@ export class ChunkManager {
     travel = false,
     natural = false,
     exploration = null,
+    classicPlus = false,
     legacyCenter = null,
     onSurfaceCount = null,
   }) {
-    Object.assign(this, { course, travel, legacyCenter, exploration });
+    Object.assign(this, { course, travel, legacyCenter, exploration, classicPlus });
+    this.classicLand = classicPlus ? classicLandscape(seed >>> 0) : null;
     this.halfWidth = natural ? 150 : 25;
     this.natural = natural;
     this.cache = new Map();
@@ -150,7 +153,7 @@ export class ChunkManager {
     const legacy =
       this.legacyCenter !== null &&
       Math.abs((pass ? index - slot + 8 : index) - this.legacyCenter) <= (pass ? 3 : 2);
-    const plan = this.natural
+    const plan = this.classicPlus ? classicPlusPlan(this.seed, index, this.classicLand) : this.natural
       ? naturalPlan(this.seed, index, this.cache.get(index)?.field)
       : makeChunkPlan(this.seed, index, { travel: this.travel && !legacy });
     if (this.exploration) applyExploration(plan,this.exploration);
@@ -295,8 +298,15 @@ export class ChunkManager {
         tint.fill(1 - Math.min(0.48, pool.depth * 0.68), 0, 3);
         g.setAttribute('color', new T.BufferAttribute(tint, 3));
       }
+      if (pool.classicSkew !== undefined) {
+        const pos = disk.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - pool.classicSkew * pos.getX(i) * pool.rx / pool.rz);
+        pos.needsUpdate = true;
+        disk.geometry.computeBoundingSphere();
+      }
       disk.rotation.x = -Math.PI / 2;
-      disk.scale.set(pool.rx * (pool.depth ? 1 : 0.81), pool.rz * (pool.depth ? 1 : 0.81), 1);
+      const factor = pool.classicSkew !== undefined ? 1.05 : pool.depth ? 1 : 0.81;
+      disk.scale.set(pool.rx * factor, pool.rz * factor, 1);
       disk.position.set(pool.x, pool.y, pool.z);
       group.add(disk);
     }
