@@ -1,3 +1,4 @@
+import {trial,bindTrial,trialFrame} from './game/ExtremeLab.js';
 import { Landscape } from './audio/landscape.js';
 import labEngineUrl from '../engine-sound-lab/worklet.mjs?worker&url';
 import { vehicleEngine } from './audio/vehicle-engine-sound.mjs';
@@ -98,7 +99,7 @@ let physics,
   world,
   chunkManager;
 const worldParams = new URLSearchParams(location.search);
-const comparisonWorld = ['legacy','natural','classic','technical'].includes(worldParams.get('world')) ? worldParams.get('world') : null;
+const comparisonWorld = trial?'technical':['legacy','natural','classic','technical'].includes(worldParams.get('world')) ? worldParams.get('world') : null;
 const comparisonSeed = Number(worldParams.get('seed') || 2718) >>> 0;
 const saveManager = new SaveManager(localStorage, comparisonWorld
   ? 'endless-trophy.test.' + comparisonWorld + '.' + comparisonSeed : undefined);
@@ -692,7 +693,7 @@ function previewCar() {
       if (!fieldGarage) { toLab = true; $('#depart').click(); }
     },
   );
-  if (fieldGarage) $('#trackTest').hidden = true;
+  if (fieldGarage||trial) $('#trackTest').hidden = true;
   coat(m, p.id);
   preview = m.root;
   const f = p.profile,
@@ -947,7 +948,7 @@ function startWorld(mode, saved = null) {
   const migrate = (classicPlus||technicalPlus) && saved && saved.generator !== worldGenerator;
   if (migrate) {
     const oldStation = (Number.isFinite(saved.distance) ? saved.distance : 0) + 30;
-    saved = moveToClassic(saved, localStorage, 'endless-trophy.before-technical.' + (comparisonWorld ? comparisonWorld + '.' + comparisonSeed : 'journey'),worldGenerator);
+    saved = moveToClassic(saved, localStorage, 'endless-trophy.before-extreme.' + (comparisonWorld ? comparisonWorld + '.' + comparisonSeed : 'journey'),worldGenerator);
     if(technicalPlus){
       const quiet=technicalTimeline(saved.seed).chapter(Math.floor(oldStation/300)).filter(s=>s.difficulty===0)
         .map(s=>Math.max(s.start+8,Math.min(s.end-8,oldStation))).sort((a,b)=>Math.abs(a-oldStation)-Math.abs(b-oldStation))[0];
@@ -1020,7 +1021,7 @@ function startWorld(mode, saved = null) {
       root: worldRoot,
       seed,
       originIndex,
-      classicPlus,technicalPlus,
+      classicPlus,technicalPlus,trial,
       history: resuming ? saved.soil || [] : [],
 
       travel: mode==="journey", legacyCenter: journey.legacyCenter,
@@ -1078,7 +1079,7 @@ function startWorld(mode, saved = null) {
   $('#fieldGarage').hidden = mode!=='journey';
   $('#teleport').disabled = mode !== 'lab';
   $('#teleport').hidden = mode !== 'lab';
-  $('.brand span').textContent = mode === 'journey' ? (technicalPlus ? '· TECHNICAL JOURNEY' : classicPlus ? '· CLASSIC+' : '· LEGACY') : '· PHYSICS LAB';
+  $('.brand span').textContent = mode === 'journey' ? (technicalPlus ? '· EXTREME TERRAIN' : classicPlus ? '· CLASSIC+' : '· LEGACY') : '· PHYSICS LAB';
   $('#journeyTitle').textContent = mode === 'journey' ? (technicalPlus ? 'ТЕХНИЧЕСКОЕ ПУТЕШЕСТВИЕ' : classicPlus ? 'ЛЕСНОЕ ПУТЕШЕСТВИЕ · КЛАССИКА+' : 'ЛЕСНОЕ ПУТЕШЕСТВИЕ') : 'ИСПЫТАТЕЛЬНЫЙ ПОЛИГОН';
   $('#labToggle').textContent = mode === 'journey' ? 'ПОЛИГОН' : 'ПУТЕШЕСТВИЕ';
   $('#pauseLayer').hidden = true;
@@ -1092,7 +1093,7 @@ function currentDistance() {
   return chunkManager ? journey.originIndex * WORLD_CONFIG.chunkLength - vehicle.pos.z : 0;
 }
 function saveProgress(force = false) {
-  if (title || gameMode !== 'journey' || !vehicle) return;
+  if (trial || title || gameMode !== 'journey' || !vehicle) return;
   hasSave = true;
   const distance = currentDistance();
   journey.distance = distance;
@@ -1152,9 +1153,9 @@ function setPaused(value) {
   document.body.classList.toggle('title', value && title);
   $('aside').hidden = true;
   $('#softPanel').hidden = true;
-  $('#newJourney').textContent = gameMode === 'lab' ? 'Гараж · сменить машину' : 'Гараж · новое путешествие';
+  $('#newJourney').textContent = trial?'Гараж · сменить машину':gameMode === 'lab' ? 'Гараж · сменить машину' : 'Гараж · новое путешествие';
   $('#restartYard').hidden = gameMode !== 'lab';
-  $('#labFromMenu').textContent = gameMode === 'lab' ? 'Вернуться в путешествие' : 'Испытательный полигон';
+  $('#labFromMenu').textContent = trial?'К обычному путешествию':gameMode === 'lab' ? 'Вернуться в путешествие' : 'Испытательный полигон';
   if (value && recovery) recovery.rope.reel = 0;
   if (value) $('#dev').open = false;
   $('#resume').hidden = title && !hasSave;
@@ -1418,17 +1419,18 @@ function bindUI() {
   quality.addEventListener('change', () => setQuality(quality.value));
 }
 async function main() {
-  $('#versionLabel').textContent = 'v0.11 · ' + APP_VERSION.slice(0, 9);
+  $('#versionLabel').textContent = 'v0.13 · ' + APP_VERSION.slice(0, 9);
   try {
     const lastKit = JSON.parse(localStorage.getItem('et-kit') || '{}');
     config = kit(lastKit.id, lastKit);
     kits[config.id] ??= config;
   } catch {}
-  const saved = saveManager.load();
+  const saved = trial?null:saveManager.load();
   hasSave = !!saved;
   startWorld('journey', saved);
   bindUI();
   setPaused(true);
+  bindTrial(startNewJourney,openPrep);
   registerPWA();
   window.addEventListener('pagehide', () => saveProgress(true));
   window.addEventListener('beforeunload', () => saveProgress(true));
@@ -1521,7 +1523,7 @@ function frame(now) {
   }
   if (chunkManager) {
     updateJourney(elapsed);
-    if (!paused && (Math.abs(vehicle.pos.x) > (chunkManager.natural ? 150 : 24.65) || vehicle.pos.y < -3)) resetCar();
+    if (!paused && (Math.abs(vehicle.pos.x) > (chunkManager.halfWidth-.35) || vehicle.pos.y < -3)) resetCar();
   }
   const kmh = Math.abs(vehicle.speed) * 3.6;
   $('#readout').textContent = `${kmh.toFixed(0)} км/ч`;
@@ -1607,13 +1609,46 @@ function frame(now) {
           float u=dot(d,heading.xz);
           float v=dot(d,vec2(heading.z,-heading.x));
           float pool=sin(gp.x*3.8+sin(gp.z*1.73)+.21*sin(gp.z*13.))*cos(gp.z*1.9+gp.x)+.32*sin(gp.x*7.4-gp.z*5.1)+.27*cos(gp.x*2.1+gp.z*1.8);
-          outgoingLight=mix(outgoingLight,vec3(.112,.089,.072)+.045*smoothstep(.89,.94,pool),min(1.,damp)*smoothstep(.41,.52,pool));
+          outgoingLight=mix(outgoingLight,vec3(.112,.089,.072)+.045*smoothstep(.89,.94,pool),min(1.,damp)*smoothstep(.36,1.25,pool)*.24);
           float rut=smoothstep(1.035,1.22,damp);
           float glint=pow(max(0.,dot(normal,normalize(vec3(.24,.58,.78)))),14.);
           outgoingLight=mix(outgoingLight,vec3(.078,.055,.039)+vec3(.31,.38,.42)*glint,rut*.87);
           #include <opaque_fragment>`,
           );
       };
+    }
+    if(chunkManager.technicalPlus){
+      const surface=chunkManager.colors.technicalWater;
+      if(!surface.userData.ripples){
+        const ripples=surface.userData.ripples={
+          phase:{value:0}, tyres:{value:Array.from({length:4},()=>new THREE.Vector3())}
+        };
+        surface.onBeforeCompile=shader=>{
+          Object.assign(shader.uniforms,ripples);
+          shader.vertexShader='varying vec3 pondPosition;\n'+shader.vertexShader.replace(
+            '#include <begin_vertex>','#include <begin_vertex>\npondPosition=(modelMatrix*vec4(position,1.)).xyz;');
+          shader.fragmentShader='varying vec3 pondPosition;uniform float phase;uniform vec3 tyres[4];\n'+
+            shader.fragmentShader.replace('#include <opaque_fragment>',`
+              vec2 p=pondPosition.xz;
+              float wind=sin(p.y*18.+phase*1.6+sin(p.x*3.1))*cos(p.x*5.-phase*.9+p.y*3.);
+              float sky=pow(1.-clamp(normalize(cameraPosition-pondPosition).y,0.,1.),2.);
+              outgoingLight=mix(outgoingLight,vec3(.39,.55,.61),.13+.45*sky+.035*wind);
+              float foam=.05*smoothstep(.72,1.,wind);
+              for(int i=0;i<4;i++){
+                vec3 wheel=tyres[i];
+                float r=distance(p,wheel.xy);
+                foam+=wheel.z*(1.-smoothstep(.15,1.15,r))*smoothstep(.56,1.,sin(21.*r-8.*phase))*.21;
+              }
+              outgoingLight+=vec3(.82,.93,.91)*foam;
+              #include <opaque_fragment>`);
+        };
+      }
+      const fx=surface.userData.ripples;
+      if(!paused)fx.phase.value+=dt;
+      for(const w of vehicle.wheels){
+        const intensity=w.contact&&w.surf.name==='Water'?Math.min(1,Math.abs(vehicle.speed)*.56+w.slipVel*.25):0;
+        fx.tyres.value[w.i].set(w.P.x,w.P.z,intensity);
+      }
     }
     const water = chunkManager.colors.water;
     for(const material of [chunkManager.colors.peat,chunkManager.colors.silt]){
@@ -1685,6 +1720,7 @@ function frame(now) {
     }
   const r0 = performance.now();
   if (!paused) recovery.draw(vehicle);
+  if(trial)trialFrame(camera,chunkManager,vehicle,world,paused);
   renderer.render(scene, camera);
   stat.renderMs = performance.now() - r0;
   stat.frameMs = elapsed * 1000;

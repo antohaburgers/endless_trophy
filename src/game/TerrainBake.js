@@ -1,3 +1,4 @@
+import { bakeBasins } from './Basin.js';
 import { WORLD_CONFIG } from './WorldGenerator.js';
 import { terrainColor } from './Grove.js';
 export const surfaceNames = ['dirt', 'grass', 'mud', 'water', 'rock', 'damp', 'peat', 'submerged'];
@@ -13,6 +14,7 @@ for (let x = 0; x < gridX - 1; x++)
 export function* bakeTerrain(plan) {
   const nx = WORLD_CONFIG.gridX,
     nz = WORLD_CONFIG.gridZ;
+  const profiles=plan.technicalPlus?new Uint8Array(nx*nz):null;
   const samples = new Uint8Array(nx * nz),
     wet = new Float32Array(nx * nz);
   const vertices = new Float32Array(nx * nz * 3),
@@ -35,11 +37,18 @@ export function* bakeTerrain(plan) {
       if (soft) samples[i] = sampleId.mud;
       if (surface === 'water' && plan.spec) samples[i] = soft ? sampleId.peat : sampleId.submerged;
       wet[i] = +!!soft;
-      terrainColor(plan, x, z, h, n).toArray(colors, i * 3);
+      const color=terrainColor(plan,x,z,h,n);
+      if(soft&&profiles){
+        const soil=plan.soilAt(x,z,n);
+        profiles[i]=soil.profile.id;
+        color.multiplyScalar(1.16-.91*soil.depth);
+      }
+      color.toArray(colors,i*3);
     }
   }
-  const wings = plan.geography ? yield* bakeWings(plan) : null;
-  return { vertices, colors, samples, indices, wet, wings };
+  const basins=plan.technicalWet?bakeBasins(plan,vertices):null;
+  const wings = plan.geography || plan.technicalPlus ? yield* bakeWings(plan) : null;
+  return { vertices, colors, samples, indices, wet, wings, profiles, basins };
 }
 
 function* bakeWings(plan) {
@@ -47,12 +56,12 @@ function* bakeWings(plan) {
     rgb = [],
     faces = [];
   // The inside edge shares every central mesh vertex. Beyond it use 5 m triangles.
-  const columns=plan.exploration?100:25;
+  const columns=plan.technicalPlus?5:plan.exploration?100:25;
   for (const sign of [-1, 1]) {
     let previous = [];
     for (let col = 0; col <= columns; col++) {
       if (col % 4 === 0) yield;
-      const x = sign * (25 + 125 * col / columns),
+      const x = sign * (25 + (plan.technicalPlus?25:125) * col / columns),
         step = col === 0 ? 0.5 : plan.exploration ? 1 : 5,
         row = [];
       for (let j = 0; j <= 60 / step; j++) {

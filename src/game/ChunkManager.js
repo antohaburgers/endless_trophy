@@ -1,3 +1,5 @@
+import {attachBasins} from './Basin.js';
+import {soils} from './SoilProfiles.js';
 import { technicalLandscape, technicalPlan } from './TechnicalTerrain.js';
 import { classicLandscape, classicPlusPlan } from './ClassicPlus.js';
 import { applyExploration } from './Exploration.js';
@@ -15,6 +17,7 @@ const DUMMY = new THREE.Object3D();
 const damp = { ...SURFACES.grass, mu: 0.43, crr: 0.052 };
 const submerged = { ...SURFACES.rock, name: 'Water', mu: 0.46, crr: 0.038 };
 const peat = { ...SURFACES.mud, name: 'Water' };
+const beds=[SURFACES.mud,peat].map(base=>soils.map(profile=>({...base,...profile,profile})));
 const materials = { ...SURFACES, damp, peat, submerged };
 const sampledMaterials = surfaceNames.map((name) => materials[name]);
 export class ChunkManager {
@@ -31,18 +34,18 @@ export class ChunkManager {
     natural = false,
     exploration = null,
     classicPlus = false,
-    technicalPlus = false,
+    technicalPlus = false, trial=null,
     legacyCenter = null,
     onSurfaceCount = null,
   }) {
     Object.assign(this, { course, travel, legacyCenter, exploration, classicPlus, technicalPlus });
-    this.techLand = technicalPlus ? technicalLandscape(seed >>> 0) : null;
+    this.techLand = technicalPlus ? technicalLandscape(seed >>> 0,trial) : null;
     this.classicLand = classicPlus ? classicLandscape(seed >>> 0) : null;
-    this.halfWidth = natural ? 150 : 25;
+    this.halfWidth = natural ? 150 : technicalPlus ? 50 : 25;
     this.natural = natural;
     this.cache = new Map();
     this.requested = null;
-    if ((natural || technicalPlus) && typeof Worker !== 'undefined') {
+    if (!trial && (natural || technicalPlus) && typeof Worker !== 'undefined') {
       this.worker = new Worker(new URL('./biomes/worker.js', import.meta.url), { type: 'module' });
       if (exploration) this.worker.postMessage({ region: { bins: exploration.bins, samples: exploration.samples, spawn: exploration.spawn } });
       this.worker.onmessage = ({ data }) => {
@@ -106,7 +109,7 @@ export class ChunkManager {
     }
     this.rockGeo = new THREE.IcosahedronGeometry(1, 1);
     const pos = this.rockGeo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
+    for (let i = 0; !technicalPlus && i < pos.count; i++) {
       const x = pos.getX(i),
         y = pos.getY(i),
         z = pos.getZ(i);
@@ -179,7 +182,8 @@ export class ChunkManager {
   }
   add(index) {
     while (!this.stage(index)) {}
-    const { plan, vertices, colors, samples, indices, wet, wings } = this.pending.result;
+    const { plan, vertices, colors, samples, indices, wet, wings, profiles, basins } = this.pending.result;
+    if(basins)attachBasins(plan,vertices,basins);
     this.pending = null;
     const { THREE: T, RAPIER } = this,
       centerZ = this.localCenter(index);
@@ -201,7 +205,7 @@ export class ChunkManager {
       RAPIER.RigidBodyDesc.fixed().setTranslation(0, WORLD_CONFIG.heightScale / 2, centerZ),
     );
     const colliderHandles = [],
-      info = { plan, centerZ, samples };
+      info = { plan, centerZ, samples, profiles };
     const soil = new Soil(
       this,
       { plan, vertices, colors, wet, indices, terrainGeo },
@@ -242,7 +246,7 @@ export class ChunkManager {
       );
       this.colliderMap.set(side.handle, info);
       colliderHandles.push(side.handle);
-      this.addRiver(group, plan);
+      if(plan.geography)this.addRiver(group, plan);
     }
     decorate(group, plan);
     plan.trees.forEach((tree) => {
@@ -304,7 +308,7 @@ export class ChunkManager {
       }
       if (pool.classicSkew !== undefined) {
         const pos = disk.geometry.attributes.position;
-        for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - pool.classicSkew * pos.getX(i) * pool.rx / pool.rz);
+        for (let i = 0; !technicalPlus && i < pos.count; i++) pos.setY(i, pos.getY(i) - pool.classicSkew * pos.getX(i) * pool.rx / pool.rz);
         pos.needsUpdate = true;
         disk.geometry.computeBoundingSphere();
       }
@@ -314,7 +318,7 @@ export class ChunkManager {
       disk.position.set(pool.x, pool.y, pool.z);
       group.add(disk);
     }
-    if (plan.technicalWet) this.addTechnicalWater(group,plan);
+    if (basins?.points.length) this.addTechnicalWater(group,basins);
     if (plan.riverZ !== null) {
       const water = new T.Mesh(new T.PlaneGeometry(50, plan.span + 4, 80, 40), this.colors.water);
       const pos = water.geometry.attributes.position,
@@ -344,21 +348,7 @@ export class ChunkManager {
     return this.chunks.get(index);
   }
 
-  addTechnicalWater(group,plan) {
-    // All overlapping wet shapes use one non-overlapping grid; each cell picks a single union level.
-    const pos=[],rgb=[], c=new THREE.Color();
-    const step=.75;
-    for(let z=-30;z<30;z+=step)for(let x=-15;x<15;x+=step){
-      const cx=x+step*.5,cz=z+step*.5;
-      if(!plan.waterBounds.some(([a,b,c,d])=>cx>=a&&cx<=b&&cz>=c&&cz<=d))continue;
-      const wet=plan.technicalWaterAt(cx,cz);
-      if(!wet)continue;
-      c.set(wet.kind==='bog'?0x66844a:wet.kind==='ford'?0x449487:0x826b4b);
-      for(const [a,b] of [[0,0],[0,1],[1,0],[1,0],[0,1],[1,1]]){
-        pos.push(x+a*step,wet.level+.012,z+b*step);rgb.push(c.r,c.g,c.b);
-      }
-    }
-    if(!pos.length)return;
+  addTechnicalWater(group,{points:pos,colors:rgb}) {
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));g.computeVertexNormals();
@@ -458,14 +448,13 @@ export class ChunkManager {
     const { plan, centerZ } = found,
       z = point.z - centerZ,
       x = point.x;
-    if (plan.geography && Math.abs(x) > 25) {
+    if ((plan.geography || plan.technicalPlus) && Math.abs(x) > 25) {
       const s = plan.surface(x, z, point.y);
       return s === 'water' ? submerged : s === 'damp' ? damp : SURFACES[s] || SURFACES.grass;
     }
-    const sample =
-      sampledMaterials[
-        found.samples[Math.round((x + 25) * 2) * WORLD_CONFIG.gridZ + Math.round((30 - z) * 2)]
-      ] || SURFACES.dirt;
+    const cell=Math.round((x+25)*2)*WORLD_CONFIG.gridZ+Math.round((30-z)*2);
+    let sample=sampledMaterials[found.samples[cell]]||SURFACES.dirt;
+    if(found.profiles&&sample.mud)sample=beds[+(sample===peat)][found.profiles[cell]];
     // Hot weather edits can swap coefficients without rebuilding the mesh.
     const override = climate.materials[plan.type];
     if (!override) return sample;

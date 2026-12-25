@@ -1,3 +1,4 @@
+import {gearDrop} from '../vehicle/gear.js';
 import { cover } from './Biomes.js';
 // A sparse plastic depth field. Each mutable tile replaces just 5x5 original
 // quads. The renderer and Rapier consume the same coordinates and triangles.
@@ -183,7 +184,7 @@ export class Soil {
       j = (30 - z) / pitch,
       a = Math.round(i),
       b = Math.round(j);
-    if (this.data.plan.geography && !this.tiles.has(key(Math.floor(a/N)*N, Math.floor(b/N)*N))) {
+    if ((this.data.plan.geography || this.data.plan.technicalPlus) && !this.tiles.has(key(Math.floor(a/N)*N, Math.floor(b/N)*N))) {
       w.sink = w.compaction = 0;
       return;
     }
@@ -195,6 +196,7 @@ export class Soil {
           ? 0.05
           : 0.14);
     w.wetness = limit / 0.6;
+    w.layer=limit;
     const length = clamp(Math.sqrt(Math.max(0.003, 2 * R * Math.max(0.006, w.pen))), 0.1, R * 0.68);
     // Simplified pressure/sinkage and remoulding, SI. Deeper tracks
     // compact, shear breaks the upper layer; hardpan limits plastic yield.
@@ -203,7 +205,11 @@ export class Soil {
     const footprint = plan.soilAt ? clamp(Math.sqrt(22 / v.current.psi), 0.82, 1.55) : 1;
     const pressure = w.FnAvg / (2 * length * B * footprint * bearing);
     const shear = 1 - Math.exp(-Math.abs(w.slipVel) * 0.23);
-    const target = limit * clamp(0.93 * ((pressure / (9500 / B + 68000)) ** (1 / 1.15) + 0.72 * shear), 0, 1);
+    // Full layer thickness is not a vertical step in the contact mesh. The
+    // wheel displaces a limited depth and pushes the rest of the mud ahead.
+    const target = plan.technicalPlus ?
+      Math.min(limit,R*.71)*clamp(.64*(pressure/84000)**.79+.59*shear,0,1) :
+      limit * clamp(0.93 * ((pressure / (9500 / B + 68000)) ** (1 / 1.15) + 0.72 * shear), 0, 1);
     const radius = Math.ceil((B + length + 0.16) / pitch);
     for (let u = a - radius; u <= a + radius; u++)
       for (let t = b - radius; t <= b + radius; t++) {
@@ -229,7 +235,7 @@ export class Soil {
         if (weight > 0) {
           const remaining = target * 1000 - Math.max(0, old);
           if (remaining > 0)
-            next += Math.round(weight * Math.min(24 + 19 * shear, remaining * (0.23 + 0.33 * shear)));
+            next += Math.round(weight * Math.min((plan.technicalPlus?15:24) + 19 * shear, remaining * (0.23 + 0.33 * shear)));
         } else if (along < length + 0.1 && side > B * 0.5 + 0.08 && side < B * 0.5 + 0.25)
           next = Math.max(-78, old - Math.round(3 + 4 * shear));
         if (next !== old) {
@@ -241,19 +247,46 @@ export class Soil {
     w.compaction = clamp(w.sink / Math.max(0.09, limit), 0, 1);
   }
 }
+const soilForce=new T.Vector3();
 export function deform(m, v) {
   if (!m || v.mode === 'Legacy') return;
   const update = v.stepNo % 12 === 0;
   for (const w of v.wheels) {
     if (!w.surf?.mud || !w.contact || w.FnAvg <= 0) {
       w.compaction = w.sink = 0;
-      w.wetness = 0;
+      w.wetness = w.layer = 0;
       continue;
     }
     if (update) {
       const info = m.colliderMap.get(w.collider?.handle);
       if (info) m.chunks.get(info.plan.index)?.soil.stamp(w, v);
     }
+  }
+  if(m.technicalPlus){
+    // Estimate centre differential immersion at each live axle. The original
+    // chassis solids carry the vehicle when the floor actually grounds.
+    if(update){
+      v.axleDrag=0;
+      v.drops??=v.P.axles.map(ap=>-(gearDrop(ap)??0));
+      for(let i=0;i<v.wheels.length;i+=2){
+        const a=v.wheels[i],b=v.wheels[i+1];
+        if(!(a.layer||b.layer))continue;
+        const x=(a.hub.x+b.hub.x)*.5,z=(a.hub.z+b.hub.z)*.5;
+        const chunk=m.chunks.get(m.originIndex-Math.round(z/60));
+        if(!chunk)continue;
+        const ground=chunk.plan.heightAt(x,z-chunk.centerZ);
+        v.axleDrag+=clamp(ground+v.drops[i/2]-(a.hub.y+b.hub.y)*.5,0,.22)*.55;
+      }
+    }
+    // Rolling torque alone cannot resist a freely spinning tyre. The drag
+    // below opposes translation and goes continuously through zero in reverse.
+    let drag=(v.axleDrag||0)*v.totalMass*9.81;
+    for(const w of v.wheels)if(w.contact&&w.surf.profile){
+      const buried=clamp((.43*(w.layer||0)+.57*(w.sink||0))/v.R,0,1.2);
+      drag+=w.FnAvg*w.surf.profile.viscosity*buried*buried*(.32+.16*w.remoulded);
+    }
+    v.soilDrag=drag*Math.tanh(v.speed/.48);
+    if(v.soilDrag)v.body.applyImpulse(soilForce.copy(v.fwd).multiplyScalar(-v.soilDrag*m.world.timestep),true);
   }
   if (update) for (const c of m.chunks.values()) if (c.soil.dirty.size) c.soil.flush();
 }

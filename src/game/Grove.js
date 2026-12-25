@@ -135,6 +135,15 @@ export function decorate(group, plan) {
       put('r', j % 2 ? 0x868477 : 0x666e64, x, H(x, z), z, 1.14, 1.24 + rand(), 1.58, 0.12);
     }
   }
+  if(plan.technicalWet)for(const [a,b,c,d] of plan.waterBounds){
+    for(let i=0;i<44;i++){
+      const x=a+rand()*(b-a),z=c+rand()*(d-c);
+      if(Math.abs(z)>30||plan.stageAt(z).type!=='bog'&&plan.stageAt(z).type!=='peat')continue;
+      const h=H(x,z),w=plan.technicalWaterAt(x,z,h);
+      if(w&&w.depth>.15)put('b',0x839839,x,w.level+.009,z,.13,.012,.09);
+      else if(plan.near(x,z).d>1.3)put('g',0x819336,x,h+.19,z,.045,.58,.06,0,.19);
+    }
+  }
   if (type === 'bog' && plan.pools.length) {
     const a = plan.pools[0];
     for (let i = 0; i < 380; i++) {
@@ -152,7 +161,7 @@ export function decorate(group, plan) {
     }
   }
   for (let i = 0; i < (plan.geography ? 1080 : type === 'field' ? 1550 : 480); i++) {
-    const x = (rand()-.5) * (plan.width && i%3 ? 296 : 40),
+    const x = (rand()-.5) * (plan.width && i%3 ? plan.width-4 : 40),
       z = rand() * 59.8 - 29.9,
       y = H(x, z);
     if (plan.geography && rand() < .58*plan.geography(x,z,2)) continue;
@@ -191,6 +200,8 @@ export function decorate(group, plan) {
   }
   geo.log = new T.CylinderGeometry(1, 1, 1, 10);
   for (const { x, y, z, r, length, angle } of plan.logs) {
+    if(plan.technicalPlus)for(const side of [-1,1])
+      put('log',0x57452e,x+.36*length*Math.cos(angle),y+r*.6,z-.36*length*Math.sin(angle)+side*.13,.032,.48,.032,0,Math.PI/2,angle+side*.78);
     put('log', 0x76472c, x, y, z, r, length, r, 0, Math.PI / 2, angle);
     for (const d of [-1, 1])
       put(

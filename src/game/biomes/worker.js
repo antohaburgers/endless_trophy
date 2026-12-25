@@ -18,6 +18,8 @@ self.onmessage = ({data: message}) => {
   delete data.indices; // Fixed topology already exists on the receiving thread.
   self.postMessage({ ...data, index, field: plan.field }, [
     ...(plan.field?[plan.field.buffer]:[]),
+    ...(data.profiles?[data.profiles.buffer]:[]),
+    ...(data.basins?Object.values(data.basins).map(a=>a.buffer):[]),
     data.vertices.buffer,
     data.colors.buffer,
     data.samples.buffer,

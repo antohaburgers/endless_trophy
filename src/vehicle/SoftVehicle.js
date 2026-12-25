@@ -80,6 +80,12 @@ export class Vehicle extends Base {
       const pedal = this.drivetrain.range === 'low' ? c.throttle * (0.32 + 0.68 * c.throttle) : c.throttle;
       c = { ...c, throttle: pedal * cut };
     }
+    for(const w of this.wheels){
+      const bed=w.surf?.profile;
+      const shear=bed&&w.contact?1-Math.exp(-Math.abs(w.slipVel)*.32):0;
+      const old=w.remoulded||0;
+      w.remoulded=old+(shear-old)*Math.min(1,h/(shear>old?.28:bed?.recovery??.18));
+    }
     super.step(h, c);
     this.transition = Math.max(0, this.transition - h * 16);
   }
@@ -95,10 +101,16 @@ export class Vehicle extends Base {
       const d = (w.sink || 0) / this.R,
         shear = 1 - Math.exp(-Math.abs(w.slipVel) * 0.25),
         packed = w.compaction || 0;
+      if(w.surf.profile){
+        const churn=w.remoulded||0;
+        w.crrRatio+=w.surf.profile.viscosity*(1.9*d*d+.54*d+.26*churn);
+        w.muRatio*=Math.max(.43,1-.34*churn-.17*shear-.21*d+.12*packed*(1-shear));
+      }else{
       // The base mud coefficient already contributes rolling resistance;
       // this term covers sinkage and remoulding only, at reduced strength.
       w.crrRatio += Math.min(6, 8 * d * d * (1 - 0.25 * packed)) + 0.69 * (d * (2.1 + 1.7 * d) + 0.18 * (w.wetness || 0));
       w.muRatio *= Math.max(0.48, Math.min(1.05, 1 - 0.4 * shear - 0.27 * d + 0.16 * packed * (1 - 0.55 * shear)));
+    }
     }
     const tyre=this.P.tire, pattern=tyre.tread;
     if(pattern)w.muRatio*=pattern[w.surf?.mud?1:0];

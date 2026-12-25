@@ -77,12 +77,12 @@ export function trail(root) {
       for (const w of vehicle.wheels) {
         if (!w.contact) continue;
         if (w.surf?.name === 'Water') {
-          const waterSpeed = Math.abs(vehicle.speed);
+          const waterSpeed = Math.abs(vehicle.speed)+Math.min(3,w.slipVel*.38);
           if (full && vehicle.waterY != null && waterSpeed > 0.55 && w.i >= 2) {
             origin.copy(w.P);
             origin.y = vehicle.waterY + 0.028;
             velocity.set(vehicle.flow || 0, 0, 0).addScaledVector(w.spinAxis, w.i % 2 ? 0.24 : -0.24);
-            emit(wakes, origin, velocity, 0.19, 0.88, vehicle.flow ? 0xa9dace : 0xab8357);
+            emit(wakes, origin, velocity, 0.14+Math.min(.2,waterSpeed*.035), 0.88, w.surf.mud?0x876640:vehicle.flow ? 0xa9dace : 0xab8357);
           }
           if (waterSpeed > 0.6 && Math.random() < Math.min(0.7, waterSpeed * 0.055)) {
             origin.copy(w.P).addScaledVector(w.n, 0.04);
@@ -97,7 +97,7 @@ export function trail(root) {
               droplets,
               origin,
               velocity,
-              0.026 + Math.random() * 0.02,
+              0.022 + Math.random() * Math.min(.052,.012*waterSpeed),
               0.25 + Math.random() * 0.12,
               vehicle.flow ? 0xb9eee2 : 0xb89564,
             );

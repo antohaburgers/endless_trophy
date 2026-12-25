@@ -930,3 +930,15 @@ body.menu :is(#rigging, #anchors) {
   body:not(.lab) #top .tools{flex-wrap:wrap;justify-content:flex-end;max-width:min(235px,64vw)}
   #fieldGarage{min-width:36px}
 }
+
+#terrainPicker {color:#f3f5e8;background:#102e27;border:1px solid #759187;border-radius:18px;padding:20px;max-height:86dvh;overflow:auto;touch-action:pan-y}
+#terrainPicker::backdrop {background:#061812bf}
+#terrainPicker form,#terrainPicker label {display:grid;gap:8px;touch-action:pan-y}
+#terrainPicker label {grid-template-columns:110px 1fr;align-items:center}
+#terrainPicker :is(input,select) {min-width:0;width:100%;padding:8px;border-radius:8px;font-size:16px}
+#terrainPicker .launch {background:#ffca62;color:#152e26}
+#trialTools {position:fixed;z-index:30;top:max(52px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);white-space:nowrap}
+#trialTools button {font-size:12px;padding:5px 10px;min-height:32px;background:#102e27ec}
+#trialTools pre {position:absolute;left:50%;transform:translateX(-50%);margin:4px 0;background:#071c18de;color:#f8efd5;font:11px/1.35 monospace;padding:7px;border-radius:7px;pointer-events:none}
+#flyPad {position:absolute;top:36px;left:50%;transform:translateX(-50%);width:80vw;height:calc(100dvh - 100px);text-align:center;touch-action:none;cursor:grab}
+#flyPad button {min-width:36px}

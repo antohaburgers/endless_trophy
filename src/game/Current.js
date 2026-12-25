@@ -8,8 +8,8 @@ export function current(manager, v, dt) {
   if (!manager) return;
   const c = manager.chunks.get(manager.originIndex - Math.round(v.pos.z / 60));
   if (!c) return;
-  const { plan: p, centerZ } = c;
-  if (!p.spec || (!p.technicalWet && !p.riverAt && !p.pools.length && p.riverZ === null)) return;
+  const center=c.plan;
+  if (!center.spec || (!center.technicalWet && !center.riverAt && !center.pools.length && center.riverZ === null && (!center.technicalPlus||Math.abs(v.pos.z-c.centerZ)<26))) return;
   const { length: L, width: W } = v.P.profile;
 
   let total = 0;
@@ -19,6 +19,9 @@ export function current(manager, v, dt) {
         .set(a * W * 0.39, v.R * 0.56, b * L * 0.32)
         .applyQuaternion(v.quat)
         .add(v.pos);
+      const tile=center.technicalPlus?manager.chunks.get(manager.originIndex-Math.round(point.z/60)):c;
+      if(!tile)continue;
+      const {plan:p,centerZ}=tile;
       const x = point.x,
         z = point.z - centerZ;
       const localWater=p.technicalWet?p.technicalWaterAt(x,z):null;

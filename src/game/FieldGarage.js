@@ -1,4 +1,4 @@
-import { Vehicle } from '../vehicle/Vehicle.js';
+import { Vehicle } from '../vehicle/SoftVehicle.js';
 import { staticRide } from '../vehicle/tuning.js';
 
 // Construct in the existing Rapier world, but do not step it. The old body is retained

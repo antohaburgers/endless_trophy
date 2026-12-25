@@ -1,8 +1,14 @@
-# Endless Trophy · Classic+
+# Endless Trophy · Extreme Terrain
 
-[Играть](https://antohaburgers.github.io/endless_trophy/) · [Тест с фиксированным сидом](https://antohaburgers.github.io/endless_trophy/?world=classic&seed=76)
+[Играть](https://antohaburgers.github.io/endless_trophy/) · [Тест с фиксированным сидом](https://antohaburgers.github.io/endless_trophy/?world=technical&seed=76)
 
-Новые путешествия используют коридор шириной 300 м. Обычная кнопка «Продолжить» загружает версию генератора из сохранения. Каждая тестовая ссылка ведёт своё сохранение для указанного seed.
+## v0.13 · Extreme Terrain
+
+[Лаборатория препятствий](https://antohaburgers.github.io/endless_trophy/?obstacle=mud&grade=4&seed=76) · [Результаты испытаний](docs/ExtremeTerrain.md)
+
+В путешествии коридор шириной 100 м. Сетка у дороги сохраняет шаг 0,5 м, боковые полосы используют более редкую сетку. При переходе со старого генератора сохраняются сид, рекорд, статистика и сборка. Машина переносится на спокойный отрезок той же 300-метровой главы. Старые колеи сбрасываются. Резервная копия сохраняется в localStorage при наличии места.
+
+В меню выберите «Лаборатория препятствий», тип, сложность и сид, затем настройте машину в гараже. «Старт» возвращает машину и восстанавливает грунт. «Обзор» открывает камеру над участком. Перетаскивайте кадр и меняйте высоту, поворот и наклон кнопками. «Данные» показывают состояние каждого колеса. Лаборатория не перезаписывает путешествие, но использует общий гараж.
 
 [Архитектура, замеры и проверка на iPhone](docs/NaturalWorld.md)
 
@@ -14,7 +20,7 @@
 
 [Гараж, физические параметры, скриншоты и испытания](docs/Garage.md)
 
-An off-road journey built around the v0.1 vehicle solver. The main journey follows a 50 m forest corridor with softer terrain, a continuous winding track, and a repeating rhythm of moderate challenges, harder passages, and rest sections. Each seeded chapter reshuffles the challenges, while the river fords stay short and shallow. The open-world roads and flag hunt are not part of the main journey. The original proving ground remains available from the pause menu.
+An off-road journey built around the v0.1 vehicle solver. The main journey follows a 100 m forest corridor with softer terrain, a continuous winding track, and a repeating rhythm of moderate challenges, harder passages, and rest sections. Each seeded chapter reshuffles the challenges, while the river fords stay short and shallow. The open-world roads and flag hunt are not part of the main journey. The original proving ground remains available from the pause menu.
 
 [Play Endless Trophy](https://antohaburgers.github.io/endless_trophy/)
 
