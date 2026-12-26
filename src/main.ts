@@ -32,7 +32,9 @@ import { makeCarParams } from './vehicle/carParams.js';
 import { SURFACES } from './vehicle/tire.js';
 import { ChunkManager } from './game/ChunkManager.js';
 import { WORLD_CONFIG } from './game/WorldGenerator.js';
-import { SaveManager } from './game/SaveManager.js';
+import { bindModes, resolveMode } from './game/Modes.js';
+import { Exploration } from './game/Exploration.js';
+import { showCompass } from './game/FlagCompass.js';
 import './lab.css';
 import { trail } from './game/Trail.js';
 let spray,
@@ -106,10 +108,8 @@ let physics,
   world,
   chunkManager;
 const worldParams = new URLSearchParams(location.search);
-const comparisonWorld = trial?'technical':['legacy','natural','classic','technical'].includes(worldParams.get('world')) ? worldParams.get('world') : null;
-const comparisonSeed = Number(worldParams.get('seed') || 2718) >>> 0;
-const saveManager = new SaveManager(localStorage, comparisonWorld
-  ? 'et.polar.test.' + comparisonWorld + '.' + comparisonSeed : 'et.polar.journey.1');
+const route = resolveMode(worldParams, trial, localStorage);
+const { test: comparisonWorld, seed: comparisonSeed, saves: saveManager } = route;
 let gameMode = 'journey',
   paused = false,
   journey = { seed: 1, distance: 0, progress: 0, originIndex: 0, lastSafe: null };
@@ -427,6 +427,7 @@ function createControls() {
     'Escape',
   ]);
   window.addEventListener('keydown', (e) => {
+    if (document.querySelector('dialog[open]')) return;
     if (paused) {
       if (preview) {
         if (e.code === 'Escape') closePrep();
@@ -950,8 +951,11 @@ function startWorld(mode, saved = null) {
     yardStart = null;
   }
   if (saved) config = kit(saved.config?.id, saved.config);
-  const technicalPlus = mode === 'journey' && !['legacy','classic'].includes(comparisonWorld);
-  const classicPlus = mode === 'journey' && comparisonWorld === 'classic';
+  const technicalPlus = mode === 'journey' && ['technical','polar'].includes(route.id);
+  const classicPlus = mode === 'journey' && route.id === 'classic';
+  const natural = mode === 'journey' && ['natural','explore'].includes(route.id);
+  const winter = technicalPlus && route.id === 'polar';
+  document.body.classList.toggle('polar', winter);
   const worldGenerator=technicalPlus?TECHNICAL_GENERATOR:CLASSIC_GENERATOR;
   const migrate = (classicPlus||technicalPlus) && saved && saved.generator !== worldGenerator;
   if (migrate) {
@@ -984,12 +988,13 @@ function startWorld(mode, saved = null) {
       : resuming
         ? saved.seed
         : comparisonWorld ? comparisonSeed : (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+  const exploration = natural && route.id === 'explore' ? new Exploration(seed, saved?.flags) : null;
   const distance =
     testIndex !== null
       ? testIndex * 60 - (station === null ? 25 : station === 7 ? 23 : 16)
       : resuming
         ? saved.distance || 0
-        : (classicPlus||technicalPlus) ? -24 : 0;
+        : exploration ? -exploration.spawn.z : (classicPlus||technicalPlus) ? -24 : 0;
   const storedOrigin = resuming ? saved.originIndex || 0 : 0;
   const originIndex =
     testIndex !== null ? testIndex : resuming ? Math.floor((distance + 30) / WORLD_CONFIG.chunkLength) : 0;
@@ -1029,7 +1034,7 @@ function startWorld(mode, saved = null) {
       root: worldRoot,
       seed,
       originIndex,
-      classicPlus,technicalPlus,trial,winter:technicalPlus&&!trial,
+      classicPlus, technicalPlus, trial, winter, natural, exploration,
       history: resuming ? saved.soil || [] : [],
 
       travel: mode==="journey", legacyCenter: journey.legacyCenter,
@@ -1090,8 +1095,11 @@ function startWorld(mode, saved = null) {
   $('#fieldGarage').hidden = mode!=='journey';
   $('#teleport').disabled = mode !== 'lab';
   $('#teleport').hidden = mode !== 'lab';
-  $('.brand span').textContent = mode === 'journey' ? (technicalPlus ? '· EXTREME TERRAIN' : classicPlus ? '· CLASSIC+' : '· LEGACY') : '· PHYSICS LAB';
-  $('#journeyTitle').textContent = mode === 'journey' ? (technicalPlus ? 'ТЕХНИЧЕСКОЕ ПУТЕШЕСТВИЕ' : classicPlus ? 'ЛЕСНОЕ ПУТЕШЕСТВИЕ · КЛАССИКА+' : 'ЛЕСНОЕ ПУТЕШЕСТВИЕ') : 'ИСПЫТАТЕЛЬНЫЙ ПОЛИГОН';
+  const label = mode === 'lab' ? 'Испытательный полигон' : trial ? 'Лаборатория препятствий' : route.name;
+  $('.brand span').textContent = '· ' + label;
+  $('#journeyTitle').textContent = label.toUpperCase();
+  $('#modeTitle').textContent = label;
+  $('#winterHint').hidden = !winter;
   $('#labToggle').textContent = mode === 'journey' ? 'ПОЛИГОН' : 'ПУТЕШЕСТВИЕ';
   $('#pauseLayer').hidden = true;
   $('#telemetry').hidden = true;
@@ -1105,7 +1113,6 @@ function currentDistance() {
 }
 function saveProgress(force = false) {
   if (trial || title || gameMode !== 'journey' || !vehicle) return;
-  hasSave = true;
   const distance = currentDistance();
   journey.distance = distance;
   journey.progress = Math.max(journey.progress, distance);
@@ -1117,8 +1124,11 @@ function saveProgress(force = false) {
     };
   if (!force && Math.abs(distance - (journey.lastSavedDistance ?? -1e9)) < 1.5) return;
   journey.lastSavedDistance = distance;
-  saveManager.save({
-    generator: chunkManager.technicalPlus ? TECHNICAL_GENERATOR : chunkManager.classicPlus ? CLASSIC_GENERATOR : 8, legacyCenter: journey.legacyCenter,
+  const saved = saveManager.save({
+    generator: chunkManager.technicalPlus ? TECHNICAL_GENERATOR : chunkManager.classicPlus ? CLASSIC_GENERATOR :
+      chunkManager.exploration ? 11 : chunkManager.natural ? 9 : 8,
+    flags: chunkManager.exploration ? [...chunkManager.exploration.collected] : undefined,
+    legacyCenter: journey.legacyCenter,
     soil: chunkManager.snapshot(),
     snow: chunkManager.winter ? Object.fromEntries([...chunkManager.chunks.values()]
       .filter(c=>c.tracks.touched.size).map(c=>[c.index,c.tracks.snapshot()])) : undefined,
@@ -1136,6 +1146,8 @@ function saveProgress(force = false) {
     yaw: vehicle.yaw(),
     lastSafe: journey.lastSafe,
   });
+  if (saved) hasSave = true;
+  $('#saveWarning').hidden = saved;
 }
 function resetCar(near = false) {
   if (!vehicle) return;
@@ -1171,9 +1183,9 @@ function setPaused(value) {
   $('#labFromMenu').textContent = trial?'К обычному путешествию':gameMode === 'lab' ? 'Вернуться в путешествие' : 'Испытательный полигон';
   if (value && recovery) recovery.rope.reel = 0;
   if (value) $('#dev').open = false;
-  const quick=title && !hasSave && !!chunkManager?.winter;
+  const quick=title && !hasSave && !trial;
   $('#resume').hidden = title && !hasSave && !quick;
-  $('#resume').textContent = quick ? 'Выехать на зимник' : title ? 'Продолжить путешествие' : 'Продолжить';
+  $('#resume').textContent = quick ? (chunkManager?.winter ? 'Выехать на зимник' : 'В путь') : title ? 'Продолжить путешествие' : 'Продолжить';
   $('#newJourney').classList.toggle('primary', !hasSave && !quick);
   if (value) {
     $('#notice').hidden = true;
@@ -1201,6 +1213,12 @@ function updateJourney(dt) {
   journey.progress = Math.max(journey.progress, distance);
   const oldOrigin = chunkManager.originIndex;
   chunkManager.update(distance, vehicle);
+  const region = chunkManager.exploration;
+  if (!paused && region?.updateFlags(vehicle.pos.x, distance + 30)) {
+    for (const chunk of chunkManager.chunks.values()) {
+      for (const flag of chunk.group.userData.flags || []) flag.mesh.visible = !region.collected.has(flag.id);
+    }
+  }
   journey.originIndex = chunkManager.originIndex;
   const shift = (journey.originIndex - oldOrigin) * WORLD_CONFIG.chunkLength;
   if (shift) {
@@ -1361,8 +1379,8 @@ function bindUI() {
     setPaused(false);
   };
   $('#home').onclick = () => {
-    if (gameMode === 'lab') startWorld('journey', saveManager.load());
     title = true;
+    if (gameMode === 'lab') startWorld('journey', saveManager.load());
     setPaused(true);
   };
   $('#settings').onclick = () => ($('aside').hidden = false);
@@ -1433,7 +1451,7 @@ function bindUI() {
   quality.addEventListener('change', () => setQuality(quality.value));
 }
 async function main() {
-  $('#versionLabel').textContent = 'Полярная ночь · ' + APP_VERSION.slice(0, 9);
+  $('#versionLabel').textContent = route.name + ' · ' + APP_VERSION.slice(0, 9);
   try {
     const lastKit = JSON.parse(localStorage.getItem('et-kit') || '{}');
     config = kit(lastKit.id, lastKit);
@@ -1445,6 +1463,7 @@ async function main() {
   bindUI();
   setPaused(true);
   bindTrial(startNewJourney,openPrep);
+  bindModes(route, worldParams, trial, () => gameMode === 'lab');
   registerPWA();
   window.addEventListener('pagehide', () => saveProgress(true));
   window.addEventListener('beforeunload', () => saveProgress(true));
@@ -1740,6 +1759,7 @@ function frame(now) {
 
     }
   if(chunkManager?.winter)chunkManager.lights.braking.value=controls.input.brake;
+  showCompass(chunkManager?.exploration, camera, vehicle.pos.x, journey.distance + 30);
   updateSky(chunkManager,vehicle,camera,winterTime,journey.distance+30,paused?0:dt,preview,scenery.particles);
   if(chunkManager?.winter && !classic && !preview && !title){
     const extra=Math.max(0,camera.position.distanceTo(vehicle.pos)-9);

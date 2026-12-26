@@ -20,7 +20,6 @@ fields.grade.value=(trial?.grade??2)+1;
 fields.seed.value=Number(query.get('seed')??76)>>>0;
 get('shuffleSeed').onclick=()=>fields.seed.value=crypto.getRandomValues(new Uint32Array(1))[0];
 get('cancelTrial').onclick=()=>panel.close();
-get('pickTrial').onclick=()=>panel.showModal();
 
 let ui,readout,pad,focus=false,free=false,stamp=0;
 let x=0,z=0,alt=9,yaw=0,tilt=.66;

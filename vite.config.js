@@ -2,7 +2,7 @@ import { parseFile } from 'music-metadata';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { defineConfig } from 'vite';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 const version = process.env.VITE_APP_VERSION || process.env.GITHUB_SHA || 'local-build';
@@ -29,6 +29,12 @@ function pwaBuildMetadata() {
         });
       }
       writeFileSync(join(out, 'tracks.json'), JSON.stringify(tracks));
+      // Keep relative imports inside the standalone AudioWorklet intact.
+      const lab = 'engine-sound-lab';
+      mkdirSync(join(out, lab), { recursive: true });
+      for (const file of ['index.html', 'style.css', 'app.mjs', 'engine.mjs', 'presets.mjs', 'worklet.mjs', 'synth.mjs']) {
+        copyFileSync(join(lab, file), join(out, lab, file));
+      }
       const files = [];
       const visit = (dir) => {
         for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -53,7 +59,7 @@ function pwaBuildMetadata() {
 }
 
 export default defineConfig({
-  base: './',
+  base: '/endless_trophy/',
   server: { port: 5174 },
   build: { rollupOptions: { input: ['index.html', 'route-lab.html', 'environment-lab.html'] }, target: 'es2022', chunkSizeWarningLimit: 4000 },
   define: { __APP_VERSION__: JSON.stringify(version) },

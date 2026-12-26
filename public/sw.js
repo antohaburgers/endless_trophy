@@ -1,6 +1,6 @@
 const BASE = new URL('./', self.location.href);
 const VERSION = '__BUILD_SHA__';
-const PREFIX = 'et-polar-shell-';
+const PREFIX = 'endless-trophy-shell-';
 const CACHE = `${PREFIX}${VERSION}`;
 
 self.addEventListener('install', (event) => {
@@ -50,6 +50,11 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);
+      // A mode or trial query changes client state, never the app shell version.
+      if (request.mode === 'navigate' && url.pathname === BASE.pathname) {
+        const shell = await cache.match(BASE.href);
+        if (shell) return shell;
+      }
       const cached = await cache.match(request);
       if (cached) return cached;
       try {

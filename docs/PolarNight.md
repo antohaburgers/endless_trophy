@@ -1,6 +1,6 @@
 # Полярная ночь
 
-Экспериментальная ветка `experiment/polar-night`. Точка возврата к Extreme Terrain — `backup/stable-before-polar-night` (`d976147`). Для выпуска эксперимента используется отдельный хост. Ветка main и её GitHub Pages не участвуют.
+Экспериментальная ветка `experiment/polar-night`. Точка возврата к Extreme Terrain — `backup/stable-before-polar-night` (`d976147`). Исходный эксперимент опубликован отдельно. На GitHub Pages зимник доступен через «Режимы игры» → «Полярная ночь» в основной игре.
 
 ## Первый выезд
 

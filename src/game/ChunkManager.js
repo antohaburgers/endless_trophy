@@ -313,7 +313,7 @@ export class ChunkManager {
       }
       if (pool.classicSkew !== undefined) {
         const pos = disk.geometry.attributes.position;
-        for (let i = 0; !technicalPlus && i < pos.count; i++) pos.setY(i, pos.getY(i) - pool.classicSkew * pos.getX(i) * pool.rx / pool.rz);
+        for (let i = 0; !this.technicalPlus && i < pos.count; i++) pos.setY(i, pos.getY(i) - pool.classicSkew * pos.getX(i) * pool.rx / pool.rz);
         pos.needsUpdate = true;
         disk.geometry.computeBoundingSphere();
       }

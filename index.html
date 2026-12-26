@@ -14,7 +14,7 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon-180.png" />
     <meta name="app-version" content="__APP_VERSION__" />
-    <title>Endless Trophy · Полярная ночь</title>
+    <title>Endless Trophy</title>
   </head>
   <body>
     <canvas id="c" aria-label="Внедорожное путешествие Endless Trophy"></canvas>
@@ -64,6 +64,24 @@
         <button id="audioUnlock" type="button">Двигатель / звук</button>
       </div>
     </details>
+    <dialog id="modePicker" aria-labelledby="modesHeading">
+      <header>
+        <h2 id="modesHeading">Режимы игры</h2>
+        <button id="closeModes" autofocus>Назад</button>
+      </header>
+      <p>У каждого маршрута своё сохранение. Сборки в гараже общие.</p>
+      <p id="saveWarning" role="alert" hidden>Не удалось сохранить поездку. При переходе прогресс может потеряться.</p>
+      <div class="modeColumns">
+        <section><h3>Путешествия</h3><div id="routes"></div></section>
+        <section><h3>Испытания и лаборатории</h3>
+          <button id="pickTrial"><strong>Лаборатория препятствий</strong><small>Участок, сложность и сид</small></button>
+          <button id="pickYard"><strong>Испытательный полигон</strong><small>Проверка машины и подвески</small></button>
+          <a href="./route-lab.html"><strong>Генератор маршрутов</strong><small>Карта и параметры дорог</small></a>
+          <a href="./engine-sound-lab/index.html"><strong>Звук двигателя</strong><small>Стенд с девятью моторами</small></a>
+          <a href="./environment-lab.html"><strong>Звуки окружения</strong><small>Лес, вода и шум под колёсами</small></a>
+        </section>
+      </div>
+    </dialog>
     <section id="pauseLayer" hidden aria-label="Меню путешествия">
       <div class="pause-card">
         <div class="crest">
@@ -71,18 +89,18 @@
             <path d="M2 27 21 6 39 27M29 15 42 2 69 27H2M16 12l5 3 4-4m9 0 8 4 6-7" />
           </svg>
         </div>
-        <h1>ENDLESS<br /><em>TROPHY</em><span>Полярная ночь</span></h1>
+        <h1>ENDLESS<br /><em>TROPHY</em><span id="modeTitle"></span></h1>
         <h2>Пауза</h2>
         <button id="resume" class="primary">Продолжить</button>
+        <button id="pickMode" aria-haspopup="dialog">Режимы игры</button>
         <button id="newJourney">Гараж · новое путешествие</button>
-        <button id="pickTrial">Лаборатория препятствий</button>
         <button id="recover">Восстановить автомобиль</button>
         <button id="softOpen">Качество физики</button><button id="settings">Настройки</button>
         <button id="restartYard" hidden>Начать испытание заново</button><button id="labFromMenu">Испытательный полигон</button>
         <button id="devButton">Диагностика</button>
         <button id="home">В главное меню</button>
         <aside hidden>
-          <h2>Настройки</h2><small>На зимнике голубой лёд скользит. Белые наносы тормозят машину. Если увяз, откатись по своему следу и попробуй снова на 4L.</small><small>Classic · Руль слева внизу. На свободном месте проведи пальцем для поворота камеры или разведи два пальца для приближения. Прицел возвращает вид сзади. Сброс ставит машину на колёса, удержание две секунды возвращает на безопасное место. Для лебёдки нажми «Трос», выбери крепление и дерево, затем удерживай «Тянуть».</small>
+          <h2>Настройки</h2><button id="settingMode" aria-haspopup="dialog">Режимы игры</button><small id="winterHint" hidden>На зимнике голубой лёд скользит. Белые наносы тормозят машину. Если увяз, откатись по своему следу и попробуй снова на 4L.</small><small>Classic · Руль слева внизу. На свободном месте проведи пальцем для поворота камеры или разведи два пальца для приближения. Прицел возвращает вид сзади. Сброс ставит машину на колёса, удержание две секунды возвращает на безопасное место. Для лебёдки нажми «Трос», выбери крепление и дерево, затем удерживай «Тянуть».</small>
           <label
             >Графика<select id="quality">
               <option value="auto">Баланс</option>
@@ -107,7 +125,6 @@
           <label>Кнопки на экране<input id="buttonsOn" type="checkbox" /></label>
           <label>Звук<input id="soundOn" type="checkbox" /></label>
           <details id="mixer"><summary>Микшер звука</summary></details>
-          <a style="color:inherit" href="./environment-lab.html">Environment Sound Lab ↗</a>
           <button id="back" class="primary">Назад</button>
           <small
             >Руль появится под пальцем. Удерживая газ, веди палец вверх для плавной тяги. Переключай 4L и LOCK
