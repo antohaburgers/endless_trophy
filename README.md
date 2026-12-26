@@ -1,3 +1,7 @@
+# Endless Trophy · Полярная ночь
+
+[Экспериментальная сборка, устройство зимника и тесты](docs/PolarNight.md). Ссылки на GitHub Pages ниже ведут к стабильной версии.
+
 # Endless Trophy · Extreme Terrain
 
 [Играть](https://antohaburgers.github.io/endless_trophy/) · [Тест с фиксированным сидом](https://antohaburgers.github.io/endless_trophy/?world=technical&seed=76)

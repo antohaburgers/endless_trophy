@@ -6,7 +6,7 @@ let region, techLand, techSeed;
 self.onmessage = ({data: message}) => {
   if(message.region){region=Object.assign(Object.create(Exploration.prototype),message.region);return;}
   const {seed,index,technicalPlus}=message;
-  if(technicalPlus && (!techLand||techSeed!==seed)){techSeed=seed;techLand=technicalLandscape(seed);}
+  if(technicalPlus && (!techLand||techSeed!==seed||techLand.winter!==!!message.winter)){techSeed=seed;techLand=technicalLandscape(seed,null,message.winter);}
   const plan = technicalPlus?technicalPlan(seed,index,techLand):naturalPlan(seed,index);
   if(region&&!technicalPlus)applyExploration(plan,region);
   const steps = bakeTerrain(plan);
@@ -18,6 +18,7 @@ self.onmessage = ({data: message}) => {
   delete data.indices; // Fixed topology already exists on the receiving thread.
   self.postMessage({ ...data, index, field: plan.field }, [
     ...(plan.field?[plan.field.buffer]:[]),
+    ...(data.snow?[data.snow.buffer]:[]),
     ...(data.profiles?[data.profiles.buffer]:[]),
     ...(data.basins?Object.values(data.basins).map(a=>a.buffer):[]),
     data.vertices.buffer,

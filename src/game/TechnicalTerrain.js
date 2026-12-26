@@ -1,3 +1,4 @@
+import {driftHeight} from './Winter.js';
 import {spillMap} from './Basin.js';
 import {ground} from './SoilProfiles.js';
 import { technicalTimeline } from './TechnicalRoute.js';
@@ -8,7 +9,7 @@ const clip=(x,l,h)=>Math.max(l,Math.min(h,x));
 const smooth=(a,b,x)=>{const u=clip((x-a)/(b-a),0,1);return u*u*(3-2*u);};
 const bell=x=>Math.exp(-x*x);
 const MAIN=Object.freeze({
- forest:[],meadow:[],berm:['hill'],mud:['mud'],ruts:['ruts'],bog:['bog'],bank:['bank'],
+ drift:[],glaze:[],forest:[],meadow:[],berm:['hill'],mud:['mud'],ruts:['ruts'],bog:['bog'],bank:['bank'],
  rock:['rock'],wash:['wash'],logs:['logs'],snake:['snake','steps'],ford:['ford','wash'],
  mire:['hill','mud','ruts'],timber:['ruts','logs','puddles'],ravine:['bank','wash'],
  crag:['hill','rock','wash'],peat:['bog','logs'],ladder:['steps','mud'],maze:['maze','logs','rock'],
@@ -21,8 +22,8 @@ function qOf(e,x,z){
  const a=x-e.x,b=z-e.z;
  return Math.hypot((a*e.cos+b*e.sin)/e.rx,(-a*e.sin+b*e.cos)/e.rz);
 }
-export function technicalLandscape(seed,trial){
- const timeline=technicalTimeline(seed,trial), n=makeSimplex2D(seed^0x5926d), donor=new Map(), details=new WeakMap();
+export function technicalLandscape(seed,trial,winter=false){
+ const timeline=technicalTimeline(seed,trial,winter), n=makeSimplex2D(seed^0x5926d), donor=new Map(), details=new WeakMap();
  const phase=mulberry32(seed^99)()*300;
  const center=z=>4.8*n(z/172,phase)+2.2*n(z/61,phase+19);
  const rawDatum=z=>4.2+1.6*n(z/141,phase+42)+1.15*Math.sin(z/46+phase)+.61*n(z/22,phase+51);
@@ -60,6 +61,7 @@ export function technicalLandscape(seed,trial){
  function evaluate(s,z){
   const u=clip((z-s.start)/s.metres,0,1),gate=Math.sin(Math.PI*u)**2;
   const base=center(z);
+  if(s.type==='glaze')return base+s.sign*1.35*gate;
   if(s.type==='snake'){
    // Amplitude scales with the wavelength: high turn count cannot make a hairpin too tight.
    const amp=Math.min(5.2,.013*(s.metres/s.turns)**2);
@@ -247,7 +249,7 @@ export function technicalLandscape(seed,trial){
   }
   return best&&depth>0?{level:best.level,depth,flow:best.key==='ford'?d.flow*(1+.35*Math.sin(x*.65)):0,kind:best.key}:null;
  }
- return {timeline,detail,mainAt,alternateAt,near:terrainNear,height,water,datum};
+ return {winter,timeline,detail,mainAt,alternateAt,near:terrainNear,height,water,datum};
 }
 
 export function technicalPlan(seed,index,land=technicalLandscape(seed)){
@@ -264,7 +266,7 @@ export function technicalPlan(seed,index,land=technicalLandscape(seed)){
  const routeAtZ=z=>{const s=land.timeline.at(global(z));return land.mainAt(s,global(z));};
  const gridStages=Array.from({length:121},(_,i)=>land.timeline.at(start+i*.5));
  const near=(x,z)=>{const j=(30-z)*2;return land.near(x,global(z),gridStages[j]);};
- const heightAt=(x,z,n=near(x,z))=>land.height(n.stage,x,global(z),n);
+ const heightAt=(x,z,n=near(x,z))=>land.height(n.stage,x,global(z),n)+(land.winter?driftHeight(n,global(z)):0);
  const technicalWaterAt=(x,z,h,n=near(x,z))=>land.detail(n.stage).pools.length?land.water(x,global(z),h??heightAt(x,z,n),n.stage):null;
  const muddy=(x,z,n=near(x,z))=>{
   const s=n.stage,t=global(z),d=land.detail(s),r=n.b?d.alternate:d.recipe;
@@ -298,15 +300,15 @@ export function technicalPlan(seed,index,land=technicalLandscape(seed)){
   const x=side*(27+random()*17),z=5*i-15+random()*12;
   if(trees.length+rocks.length+logs.length<67)trees.push({x,z,radius:.2+.15*random(),height:5+4*random()});
  }
- for(let i=0;i<20;i++){
+ for(let i=0;i<(land.winter?38:20);i++){
   const x=(random()-.5)*46,z=(random()-.5)*56,n=near(x,z);
-  if(n.d<4.2||waterBounds.some(([a,b,c,d])=>x>=a&&x<=b&&z>=c&&z<=d)||n.stage.type==='meadow'&&i%5!==0)continue;
+  if(n.d<(land.winter?5.4:4.2)||waterBounds.some(([a,b,c,d])=>x>=a&&x<=b&&z>=c&&z<=d)||n.stage.type==='meadow'&&i%5!==0)continue;
   if(n.stage.fork&&Math.abs(x-land.mainAt(n.stage,global(z)))<10.5)continue;
   if(trees.length+rocks.length+logs.length<67)trees.push({x,z,radius:.18+.15*random(),height:4.7+4*random()});
  }
- return {seed,index,type:TYPES[middle.type]??'forest',label:middle.title,difficulty:middle.difficulty,
+ return {winter:land.winter,seed,index,type:TYPES[middle.type]??'forest',label:middle.title,difficulty:middle.difficulty,
   phase:random()*Math.PI, spec:{type:middle.type,difficulty:middle.difficulty}, technicalPlus:true,width:100,
-  stages:layers, stageAt:z=>land.timeline.at(global(z)), appearanceAt, technicalWaterAt,
+  stages:layers, alternateAtZ:z=>land.alternateAt(land.timeline.at(global(z)),global(z)), stageAt:z=>land.timeline.at(global(z)), appearanceAt, technicalWaterAt,
   flowAt:(x,z)=>land.detail(land.timeline.at(global(z))).flow*(1+.35*Math.sin(x*.65)),
   technicalWet:waterBounds.length>0,waterBounds, near, routeAtZ,heightAt, surface,muddy,soilAt,
   limit:(x,z)=>soilAt(x,z).depth,trees,rocks,logs,pools:[],riverZ:null};

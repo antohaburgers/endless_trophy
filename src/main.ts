@@ -1,3 +1,6 @@
+import {polarSky} from './game/PolarSky.js';
+import {snowStep} from './game/SnowTracks.js';
+import {weather} from './game/Winter.js';
 import {trial,bindTrial,trialFrame} from './game/ExtremeLab.js';
 import { Landscape } from './audio/landscape.js';
 import labEngineUrl from '../engine-sound-lab/worklet.mjs?worker&url';
@@ -63,7 +66,8 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMappingExposure = 1.09;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-scene.add(new THREE.HemisphereLight(0xe6f3ff, 0xb39276, 1.64));
+const ambient = new THREE.HemisphereLight(0xe6f3ff, 0xb39276, 1.64);
+scene.add(ambient);
 const sun = new THREE.DirectionalLight(0xffebc9, 2.18);
 sun.position.set(-20, 34, 18);
 sun.castShadow = true;
@@ -74,6 +78,9 @@ sun.shadow.normalBias = 0.028;
 sun.shadow.bias = -0.0004;
 sun.shadow.radius = 2;
 scene.add(sun, sun.target);
+const updateSky = polarSky(scene,sky,sun,ambient);
+let winterTime=0;
+const surfaceDisplay=$('#surfaceDisplay');
 
 const stat: {
   frameMs: number;
@@ -102,7 +109,7 @@ const worldParams = new URLSearchParams(location.search);
 const comparisonWorld = trial?'technical':['legacy','natural','classic','technical'].includes(worldParams.get('world')) ? worldParams.get('world') : null;
 const comparisonSeed = Number(worldParams.get('seed') || 2718) >>> 0;
 const saveManager = new SaveManager(localStorage, comparisonWorld
-  ? 'endless-trophy.test.' + comparisonWorld + '.' + comparisonSeed : undefined);
+  ? 'et.polar.test.' + comparisonWorld + '.' + comparisonSeed : 'et.polar.journey.1');
 let gameMode = 'journey',
   paused = false,
   journey = { seed: 1, distance: 0, progress: 0, originIndex: 0, lastSafe: null };
@@ -303,7 +310,7 @@ function buildCar(keepTrail = false) {
   carRoot = model.root;
   wheelVisuals = model.wheels;
   for (const item of wheelVisuals) item.skin = tyreSkin(item.wheel, physics.tire.radius);
-  coat(model, physics.id);
+  coat(model, physics.id, chunkManager?.winter ? chunkManager.lights : null);
   links = model.update;
   beams = model.beams;
   worldRoot.add(carRoot);
@@ -934,6 +941,7 @@ function startWorld(mode, saved = null) {
   if (mode === 'lab') title = false;
   disposeCurrentWorld();
   gameMode = mode;
+  winterTime=saved?.winterTime||0;
   paused = false;
 
   if (mode === 'journey') {
@@ -1021,7 +1029,7 @@ function startWorld(mode, saved = null) {
       root: worldRoot,
       seed,
       originIndex,
-      classicPlus,technicalPlus,trial,
+      classicPlus,technicalPlus,trial,winter:technicalPlus&&!trial,
       history: resuming ? saved.soil || [] : [],
 
       travel: mode==="journey", legacyCenter: journey.legacyCenter,
@@ -1032,6 +1040,9 @@ function startWorld(mode, saved = null) {
       if(rope?.anchor&&Math.abs(rope.anchor.z-chunk.centerZ)<=30)rope.detach();
     };
     chunkManager.update(distance);
+    if(chunkManager.winter && resuming && saved.snow){
+      for(const chunk of chunkManager.chunks.values())chunk.tracks.restore(saved.snow[chunk.index]);
+    }
     const globalChunk = Math.floor((distance + 30) / WORLD_CONFIG.chunkLength),
       plan = chunkManager.chunks.get(globalChunk).plan;
     const localZ = chunkManager.originIndex * WORLD_CONFIG.chunkLength - distance;
@@ -1099,7 +1110,7 @@ function saveProgress(force = false) {
   journey.distance = distance;
   journey.progress = Math.max(journey.progress, distance);
   const upright = Math.abs(vehicle.pos.x) < chunkManager.halfWidth - 3.5 && vehicle.up.y > 0.94 && vehicle.pos.y > -2;
-  if (upright && vehicle.wheels.every((w) => w.contact && !w.surf?.mud && w.surf?.name !== 'Water'))
+  if (upright && vehicle.wheels.every((w) => w.contact && !w.surf?.mud && !w.surf?.ice && !(w.snowDepth>.24) && w.surf?.name !== 'Water'))
     journey.lastSafe = {
       position: { x: vehicle.pos.x, y: vehicle.pos.y, z: vehicle.pos.z },
       yaw: vehicle.yaw(),
@@ -1109,8 +1120,10 @@ function saveProgress(force = false) {
   saveManager.save({
     generator: chunkManager.technicalPlus ? TECHNICAL_GENERATOR : chunkManager.classicPlus ? CLASSIC_GENERATOR : 8, legacyCenter: journey.legacyCenter,
     soil: chunkManager.snapshot(),
+    snow: chunkManager.winter ? Object.fromEntries([...chunkManager.chunks.values()]
+      .filter(c=>c.tracks.touched.size).map(c=>[c.index,c.tracks.snapshot()])) : undefined,
     config,
-    stats: journey.stats,
+    stats: journey.stats, winterTime,
     low: vehicle.drivetrain.range === 'low',
     locked: vehicle.drivetrain.requested ?? vehicle.drivetrain.frontLock,
     rwd: vehicle.drivetrain.rwd,
@@ -1158,9 +1171,10 @@ function setPaused(value) {
   $('#labFromMenu').textContent = trial?'К обычному путешествию':gameMode === 'lab' ? 'Вернуться в путешествие' : 'Испытательный полигон';
   if (value && recovery) recovery.rope.reel = 0;
   if (value) $('#dev').open = false;
-  $('#resume').hidden = title && !hasSave;
-  $('#resume').textContent = title ? 'Продолжить путешествие' : 'Продолжить';
-  $('#newJourney').classList.toggle('primary', !hasSave);
+  const quick=title && !hasSave && !!chunkManager?.winter;
+  $('#resume').hidden = title && !hasSave && !quick;
+  $('#resume').textContent = quick ? 'Выехать на зимник' : title ? 'Продолжить путешествие' : 'Продолжить';
+  $('#newJourney').classList.toggle('primary', !hasSave && !quick);
   if (value) {
     $('#notice').hidden = true;
     statsPanel();
@@ -1211,7 +1225,7 @@ function updateJourney(dt) {
     Math.abs(vehicle.pos.x) < chunkManager.halfWidth - 3.5 &&
     vehicle.up.y > 0.94 &&
     vehicle.pos.y > -2 &&
-    vehicle.wheels.every((w) => w.contact && !w.surf?.mud && w.surf?.name !== 'Water')
+    vehicle.wheels.every((w) => w.contact && !w.surf?.mud && !w.surf?.ice && !(w.snowDepth>.24) && w.surf?.name !== 'Water')
   )
     journey.lastSafe = {
       position: { x: vehicle.pos.x, y: vehicle.pos.y, z: vehicle.pos.z },
@@ -1419,7 +1433,7 @@ function bindUI() {
   quality.addEventListener('change', () => setQuality(quality.value));
 }
 async function main() {
-  $('#versionLabel').textContent = 'v0.13 · ' + APP_VERSION.slice(0, 9);
+  $('#versionLabel').textContent = 'Полярная ночь · ' + APP_VERSION.slice(0, 9);
   try {
     const lastKit = JSON.parse(localStorage.getItem('et-kit') || '{}');
     config = kit(lastKit.id, lastKit);
@@ -1479,8 +1493,9 @@ function frame(now) {
     if (adaptTime > 3 && adaptFrames > 20) {
       const fps = adaptFrames / adaptTime,
         r = renderer.getPixelRatio();
-      const next = clamp(r + (fps < 32 ? -0.12 : fps > 54 ? 0.06 : 0), 0.8, Math.min(devicePixelRatio, 1.2));
+      const next = clamp(r + (fps < 48 ? -0.12 : fps > 57 ? 0.06 : 0), 0.8, Math.min(devicePixelRatio, 1.2));
       if (next !== r) renderer.setPixelRatio(next);
+      if(fps < 43 && r<=.92) renderer.shadowMap.enabled=false;
       adaptFrames = adaptTime = 0;
     }
   }
@@ -1502,6 +1517,11 @@ function frame(now) {
       const soilStart = performance.now();
       applyCurrent(chunkManager,vehicle,H);
       deform(chunkManager, vehicle);
+      if(chunkManager?.winter){
+        winterTime+=H;
+        if(vehicle.stepNo%12===0) chunkManager.storm=weather(winterTime,currentDistance()+30,journey.seed).storm;
+        snowStep(chunkManager,vehicle,H);
+      }
       stat.soilMs += performance.now() - soilStart;
       world.step();
       vehicle.readBody();
@@ -1538,12 +1558,12 @@ function frame(now) {
   sky.visible = classic && !!chunkManager;
   scene.fog.near = sky.visible ? 15 : 39;
   scene.fog.far = sky.visible ? 47 : 64;
-  const fov = classic ? 55 : Math.max(20, Math.min(54, 43 / camera.aspect));
+  const fov = classic ? (chunkManager?.winter ? 61 : 55) : Math.max(20, Math.min(54, 43 / camera.aspect));
   if (fov !== camera.fov) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
   }
-  const offset = title ? new THREE.Vector3(10, 5, -10) : isoOffset;
+  const offset = title ? new THREE.Vector3(8.7, 3.2, -9.5) : isoOffset;
   const target = cameraTarget.copy(cameraFocus);
   if (title) target.copy(vehicle.pos).add(new THREE.Vector3(1.44, 0.99, 1.44));
   if (!title) {
@@ -1589,7 +1609,7 @@ function frame(now) {
   sun.target.position.copy(vehicle.pos);
   if (chunkManager) {
     const ground = chunkManager.colors.grass;
-    if (!ground.userData.hooked) {
+    if (!chunkManager.winter && !ground.userData.hooked) {
       ground.userData.hooked = true;
       ground.onBeforeCompile = (shader) => {
         shader.uniforms.hull = { value: carRoot.position };
@@ -1694,7 +1714,8 @@ function frame(now) {
   if (chunkManager)
     for (const { group, centerZ, plan } of chunkManager.chunks.values()) {
       const dz = centerZ - vehicle.pos.z;
-      group.visible = Math.abs(dz - (classic ? camera.position.z - vehicle.pos.z : 0)) < 78;
+      group.visible = Math.abs(dz - (classic ? camera.position.z - vehicle.pos.z : 0)) < (classic && chunkManager.winter ? scene.fog.far+30 : 78);
+      if(!group.visible)continue;
       group.userData.edge.visible = (classic || !!plan.width) && scenery.distant;
       const foam=group.userData.foam;
       if(foam){
@@ -1716,8 +1737,24 @@ function frame(now) {
           mesh.count=Math.floor(mesh.instanceMatrix.count*(scenery.plants?1:.4));
         }
       }
-      if (!group.visible) continue;
+
     }
+  if(chunkManager?.winter)chunkManager.lights.braking.value=controls.input.brake;
+  updateSky(chunkManager,vehicle,camera,winterTime,journey.distance+30,paused?0:dt,preview,scenery.particles);
+  if(chunkManager?.winter && !classic && !preview && !title){
+    const extra=Math.max(0,camera.position.distanceTo(vehicle.pos)-9);
+    scene.fog.near+=extra;
+    scene.fog.far+=extra;
+  }
+  surfaceDisplay.hidden=!chunkManager?.winter;
+  if(chunkManager?.winter && (sample>.16 || !surfaceDisplay.textContent)){
+    const ice=vehicle.wheels.some(w=>w.contact && w.surf?.ice);
+    const depth=Math.round(100*Math.max(...vehicle.wheels.map(w=>w.snowDepth||0)));
+    const road=vehicle.waterY!=null?'Вода':ice?'Лёд':depth>13?'Снег '+depth+' см':
+      vehicle.wheels.some(w=>w.contact && w.surf?.mud)?'Грязь':'Наст';
+    surfaceDisplay.textContent=(chunkManager.storm>.58?'Метель · ':'')+road;
+    surfaceDisplay.classList.toggle('ice',ice);
+  }
   const r0 = performance.now();
   if (!paused) recovery.draw(vehicle);
   if(trial)trialFrame(camera,chunkManager,vehicle,world,paused);
@@ -1734,7 +1771,7 @@ function frame(now) {
   }
   if (!paused && gameMode === 'journey' && now - (journey.saveAt || 0) > 2000) {
     journey.saveAt = now;
-    saveProgress(true);
+    saveProgress(false);
   }
 }
 function setupSettings() {

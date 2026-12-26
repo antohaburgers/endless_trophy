@@ -112,8 +112,20 @@ export class Vehicle extends Base {
       w.muRatio *= Math.max(0.48, Math.min(1.05, 1 - 0.4 * shear - 0.27 * d + 0.16 * packed * (1 - 0.55 * shear)));
     }
     }
+    if(w.contact && w.surf?.snow){
+      const pack=w.packedSnow||0;
+      w.crrRatio*=1-.42*pack;
+      w.muRatio*=1+.17*pack-.17*Math.min(1,Math.abs(w.slipVel)*.24);
+    }
     const tyre=this.P.tire, pattern=tyre.tread;
-    if(pattern)w.muRatio*=pattern[w.surf?.mud?1:0];
+    if(pattern) {
+      const dry=pattern[0];
+      if(w.surf?.ice)w.muRatio*=pattern[5]??dry;
+      else if(w.surf?.snow){
+        const loose=Math.min(1,w.surf.snow/.28)*(1-.66*(w.packedSnow||0));
+        w.muRatio+=w.muRatio*(dry-1+loose*((pattern[6]??pattern[1])-dry));
+      }else w.muRatio*=pattern[w.surf?.mud?1:0];
+    }
     w.crrRatio*=(pattern?.[2]??1)*(tyre.roll??1);
     this.contactMs += performance.now() - t;
   }

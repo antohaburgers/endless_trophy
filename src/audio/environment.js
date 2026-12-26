@@ -1,6 +1,6 @@
 export const zones = "forest field bog mountain".split(" ");
 export const terrain =
-  "dirt gravel rock grass sand wet mud swamp puddle deep wood".split(" ");
+  "dirt gravel rock grass sand wet mud swamp puddle deep wood snow".split(" ");
 export const clips = [
   ...zones,
   ...terrain.filter((id) => id !== "wet"),
@@ -179,7 +179,7 @@ export class Environment {
       if (flow) this.play("shore", "lake", "water", 0.12, water, 0.85);
     }
     this.bird ??= t + 8 + random() * 9;
-    if (!(this.bird > t)) {
+    if (!scene.winter && !(this.bird > t)) {
       this.bird = t + 6 + random() * 17;
       const list = water
         ? ["duck", "brush"]
@@ -237,7 +237,7 @@ export class Environment {
             : w.surf?.crr === 0.052
               ? "wet"
               : {
-                  Grass: "grass",
+                  Snow: "snow", Ice: "rock", Grass: "grass",
                   Rock: "rock",
                   Wood: "wood",
                   Sand: "sand",
@@ -246,7 +246,8 @@ export class Environment {
       const wet = id === "deep" || id === "puddle";
       const soil = id === "mud" || id === "swamp";
       const load = clamp((w.FnAvg || 0) / 5200);
-      const level = Math.sqrt(motion) * (0.52 + 0.48 * load);
+      const level = Math.sqrt(motion) * (0.52 + 0.48 * load) *
+        (id === "snow" ? .79 + .65 * clamp((w.snowDepth || 0) / .42) : 1);
       const p = w.hub;
       this.prev.set(w, { c: w.c, id, contact: w.contact });
       if (wet) submerged = true;

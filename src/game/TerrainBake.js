@@ -1,6 +1,9 @@
+import { Color } from 'three';
+import { snowCover } from './Winter.js';
 import { bakeBasins } from './Basin.js';
 import { WORLD_CONFIG } from './WorldGenerator.js';
 import { terrainColor } from './Grove.js';
+const snowTint=new Color();
 export const surfaceNames = ['dirt', 'grass', 'mud', 'water', 'rock', 'damp', 'peat', 'submerged'];
 const sampleId = Object.fromEntries(surfaceNames.map((name, i) => [name, i]));
 const { gridX, gridZ } = WORLD_CONFIG;
@@ -14,6 +17,7 @@ for (let x = 0; x < gridX - 1; x++)
 export function* bakeTerrain(plan) {
   const nx = WORLD_CONFIG.gridX,
     nz = WORLD_CONFIG.gridZ;
+  const snow = plan.winter ? new Int8Array(nx*nz) : null;
   const profiles=plan.technicalPlus?new Uint8Array(nx*nz):null;
   const samples = new Uint8Array(nx * nz),
     wet = new Float32Array(nx * nz);
@@ -37,18 +41,30 @@ export function* bakeTerrain(plan) {
       if (soft) samples[i] = sampleId.mud;
       if (surface === 'water' && plan.spec) samples[i] = soft ? sampleId.peat : sampleId.submerged;
       wet[i] = +!!soft;
-      const color=terrainColor(plan,x,z,h,n);
+      const color=snow && !soft && surface!=='water' ? snowTint : terrainColor(plan,x,z,h,n);
       if(soft&&profiles){
         const soil=plan.soilAt(x,z,n);
         profiles[i]=soil.profile.id;
         color.multiplyScalar(1.16-.91*soil.depth);
+      }
+      if(snow && !soft && surface !== 'water'){
+        const t=plan.index*60+30-z;
+        const cm=snow[i]=snowCover(n,t);
+        const grain=Math.sin(x*5.2+t*1.87)*Math.cos(t*2.18-x);
+        if(cm<0)color.setHex(0x398aa7).multiplyScalar(1+.15*grain);
+        else {
+          const pack=Math.max(0,1-Math.abs(n.d-.82)/.45)*Math.max(0,1-cm/32);
+          const light=Math.min(1,cm/32);
+          color.setRGB(.32+.57*light,.46+.48*light,.64+.36*light)
+            .multiplyScalar((1-.43*pack)*(.96+.065*grain));
+        }
       }
       color.toArray(colors,i*3);
     }
   }
   const basins=plan.technicalWet?bakeBasins(plan,vertices):null;
   const wings = plan.geography || plan.technicalPlus ? yield* bakeWings(plan) : null;
-  return { vertices, colors, samples, indices, wet, wings, profiles, basins };
+  return { vertices, colors, samples, indices, wet, wings, profiles, basins, snow };
 }
 
 function* bakeWings(plan) {
@@ -70,7 +86,8 @@ function* bakeWings(plan) {
           h = plan.heightAt(x, z, n);
         row.push(pos.length / 3);
         pos.push(x, h, z);
-        terrainColor(plan, x, z, h, n).toArray(rgb, rgb.length);
+        if(plan.winter)rgb.push(.81,.89,.98);
+        else terrainColor(plan, x, z, h, n).toArray(rgb, rgb.length);
       }
       if (col) {
         const ratio = (previous.length - 1) / (row.length - 1);

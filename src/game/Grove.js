@@ -47,6 +47,10 @@ export function decorate(group, plan) {
   const sight = (group.userData.sight = []);
   const edge = (group.userData.edge = foothills(plan.index,plan.width,plan.width ? plan.heightAt : undefined));
   edge.visible = false;
+  if(plan.winter){
+    const c=edge.geometry.attributes.color;
+    for(let i=0;i<c.count;i++)c.setXYZ(i,.19,.32,.43);
+  }
   group.add(edge);
   const rand = mulberry32(plan.seed ^ Math.imul(plan.index, 51947)),
     batches = new Map();
@@ -60,6 +64,11 @@ export function decorate(group, plan) {
     g: new T.ConeGeometry(1, 1, 4),
   };
   function put(k, c, x, y, z, w, h, l, rx = 0, rz = 0, ry = rand() * 6.28, isTree = false) {
+    if(plan.winter && !isTree){
+      if(k==='g'){c=0x9e9482;h*=.7;}
+      if(k==='r')c=w>.24?0x687889:0xbdcede;
+      if(k==='b')c=0xd6e6ef;
+    }
     if (k === 'r' && w > 1) sight.push({ x, y, z, r: Math.max(w, h, l) * 0.92 + 0.19 });
     const kind = isTree ? `tree:${k}` : k;
     const batch = plan.width && k!=='f' ? `${kind}@${Math.floor((x+25)/50)}` : kind;
@@ -77,7 +86,7 @@ export function decorate(group, plan) {
   const { heightAt: H, trees, riverZ, routeAtZ: path, type } = plan;
   function tree(x, y, z, h, r, i) {
     sight.push({ x, y, z, height: h * 0.66, r: r + 0.21 });
-    const kind = i % 6;
+    const kind = i % (plan.winter?3:6);
     const pine = kind < 3,
       base = pine ? [0x185846, 0x2c6650, 0x376646][kind] : [0x618636, 0x88a43b, 0xcb9033][kind - 3];
     const bark = kind === 4 ? 0xe2d7ad : 0x714328;
@@ -99,6 +108,8 @@ export function decorate(group, plan) {
           0.045,
           rand() * 0.12,
         );
+        if(plan.winter) putTree('p',j%2?0xe8f4ff:0xcee2f5,x,y+h*(.485+.15*j),z,
+          size*.95,h*.33,size*.95,.015,0,.1*j);
       }
     } else {
       for (let j = 0; j < 5; j++) {
@@ -119,9 +130,10 @@ export function decorate(group, plan) {
       }
     }
   }
-  trees.forEach(({ x, z, radius, height }, i) => tree(x, H(x, z), z, height * 0.72, radius, i));
+  trees.forEach(({ x, z, radius, height }, i) => tree(x, H(x, z), z, height * (plan.winter?.98:.72), radius, i));
   for (const side of [-1, 1]) {
     for (let j = 0; j < 20; j++) {
+      if(plan.winter && j%2)continue;
       const margin=(plan.width ?? 50)/2-25;
       const z = j * 3 - 29,
         x = side * (margin + 26 + rand() * 2);
@@ -135,7 +147,20 @@ export function decorate(group, plan) {
       put('r', j % 2 ? 0x868477 : 0x666e64, x, H(x, z), z, 1.14, 1.24 + rand(), 1.58, 0.12);
     }
   }
-  if(plan.technicalWet)for(const [a,b,c,d] of plan.waterBounds){
+  if(plan.winter) {
+    // Flexible guide poles are deliberately non-solid. Mark the outer edges of forks.
+    for(let z=25;z>-30;z-=10){
+      const s=plan.stageAt(z), x=path(z);
+      const split=s.fork?plan.alternateAtZ(z)-x:0;
+      for(const side of [-1,1]){
+        const xx=x+side*2.85+(side*split>0?split:0), y=H(xx,z);
+        put('t',0x444655,xx,y+.55,z,.048,1.35,.048);
+        put('t',0xff5124,xx,y+1.23,z,.064,.47,.064);
+        put('t',0xfff3cf,xx,y+1.32,z,.069,.11,.069);
+      }
+    }
+  }
+  if(!plan.winter && plan.technicalWet)for(const [a,b,c,d] of plan.waterBounds){
     for(let i=0;i<44;i++){
       const x=a+rand()*(b-a),z=c+rand()*(d-c);
       if(Math.abs(z)>30||plan.stageAt(z).type!=='bog'&&plan.stageAt(z).type!=='peat')continue;
@@ -160,7 +185,7 @@ export function decorate(group, plan) {
         put('b', i % 2 ? 0x93af39 : 0xacc94a, x, a.y + 0.018, z, 0.19, 0.018, 0.13);
     }
   }
-  for (let i = 0; i < (plan.geography ? 1080 : type === 'field' ? 1550 : 480); i++) {
+  for (let i = 0; i < (plan.winter ? 220 : plan.geography ? 1080 : type === 'field' ? 1550 : 480); i++) {
     const x = (rand()-.5) * (plan.width && i%3 ? plan.width-4 : 40),
       z = rand() * 59.8 - 29.9,
       y = H(x, z);

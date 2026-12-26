@@ -1,6 +1,6 @@
 const BASE = new URL('./', self.location.href);
 const VERSION = '__BUILD_SHA__';
-const PREFIX = 'endless-trophy-shell-';
+const PREFIX = 'et-polar-shell-';
 const CACHE = `${PREFIX}${VERSION}`;
 
 self.addEventListener('install', (event) => {

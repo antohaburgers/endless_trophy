@@ -70,6 +70,11 @@ function sample(manager, cam) {
       }
     } else if (p.riverZ != null) consider(x, p.riverZ, p.flow);
   }
+  if(manager?.winter){
+    info.winter=true;
+    info.mountain=.86;info.forest=.14;info.bog=0;
+    info.wind=.38+.62*manager.storm;
+  }
   return info;
 }
 export class Landscape extends Environment {

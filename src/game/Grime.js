@@ -19,17 +19,27 @@ export function collect(v, dt) {
     else if (w.surf?.name === 'Water') u.value = Math.max(0, u.value - dt * 0.032 * Math.min(3, speed));
   }
 }
-export function coat(model, id) {
+export function coat(model, id,lights=null) {
   const materials = new Set();
   model.root.traverse((o) => {
     if (!o.isMesh || !o.material?.vertexColors || materials.has(o.material)) return;
     materials.add(o.material);
     const prior = o.material.onBeforeCompile;
     const key = prior.toString();
-    o.material.customProgramCacheKey = () => key + '-grime';
+    o.material.customProgramCacheKey = () => key + (lights?'-polar-grime':'-grime');
     o.material.onBeforeCompile = (shader) => {
       prior.call(o.material, shader);
       shader.uniforms.grime = dirt[id];
+      if(lights){
+        shader.uniforms.braking=lights.braking;
+        shader.uniforms.beams=lights.beams;
+        shader.fragmentShader='uniform float braking,beams;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+          if(localMud.z>1.45 && abs(localMud.x)>.56 && vColor.r>.51 && vColor.g<.07 && vColor.b<.04)
+            outgoingLight += vec3(1.,.017,.003)*(.08+.45*beams+braking*2.);
+          if(localMud.z< -1.53 && vColor.r>.98 && vColor.g>.75 && vColor.b<.65)
+            outgoingLight += vec3(2.,1.62,.98)*beams;
+          #include <opaque_fragment>`);
+      }
       shader.vertexShader =
         'varying vec3 localMud;\n' +
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalMud=position;');

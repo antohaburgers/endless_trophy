@@ -942,3 +942,46 @@ body.menu :is(#rigging, #anchors) {
 #trialTools pre {position:absolute;left:50%;transform:translateX(-50%);margin:4px 0;background:#071c18de;color:#f8efd5;font:11px/1.35 monospace;padding:7px;border-radius:7px;pointer-events:none}
 #flyPad {position:absolute;top:36px;left:50%;transform:translateX(-50%);width:80vw;height:calc(100dvh - 100px);text-align:center;touch-action:none;cursor:grab}
 #flyPad button {min-width:36px}
+
+/* Polar Night */
+#pauseLayer:not(:has(#prep:not([hidden]))) {
+  background:linear-gradient(90deg,#061823ed,#0c212dbb 27%,transparent 67%);
+}
+.pause-card h1 span {
+  display:block;font:800 13px/1.3 system-ui;letter-spacing:.22em;text-transform:uppercase;
+  color:#bfe7ee;margin-top:16px;text-shadow:none;
+}
+.crest, h1 em {color:#ffd08c}
+.pause-card button:not(.primary),#top button,.journey-readout {
+  background:#102936dc;border-color:#cfe7f332;border-radius:12px;
+}
+.pause-card button.primary {background:#ffc476;border-color:#ffda9d;border-radius:12px}
+#surfaceDisplay {
+  position:absolute;top:50px;left:1px;
+  color:#ecf7ff;background:#0d2435b8;padding:5px 11px;border-radius:9px;
+  font:650 13px system-ui;pointer-events:none;
+}
+#surfaceDisplay.ice {color:#99edff;background:#0b3149e8}
+@media (orientation:landscape) and (max-width:980px){
+  #top .tools{gap:5px}
+  #top .tools button{padding-inline:9px;font-size:13px}
+  #top .journey-readout{gap:6px;padding-inline:10px;white-space:nowrap}
+}
+@media (orientation:landscape) and (max-width:790px) {
+  #top .tools{gap:3px}
+  #top .tools button{padding-inline:5px;font-size:12px}
+  #top .journey-readout{font-size:12px;padding-inline:6px}
+}
+@media (orientation:portrait){
+  #top{align-items:flex-start}
+  #top .journey-readout{flex-direction:column;gap:2px;white-space:nowrap;padding:6px 10px}
+  #distance{border:0;padding:0}
+  #surfaceDisplay{top:60px;font-size:12px;max-width:88px}
+  #pauseLayer:not(:has(#prep:not([hidden]))){background:linear-gradient(90deg,#061823b0,transparent)}
+}
+@media (max-height:490px) {
+  .title:not(.preparing) .pause-card{gap:6px}
+  .title:not(.preparing) .crest svg{width:45px}
+  .title h1{font-size:clamp(34px,11.4vh,58px); margin-bottom:8px}
+  .title h1 span{margin-top:11px;font-size:12px}
+}

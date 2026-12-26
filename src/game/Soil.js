@@ -123,7 +123,7 @@ export class Soil {
     g.setAttribute('color', new T.BufferAttribute(rgb.slice(), 3));
     g.setAttribute('wet', new T.BufferAttribute(moist, 1));
     g.setIndex(new T.BufferAttribute(fine.slice(), 1));
-    const mesh = new T.Mesh(g, this.manager.colors.grass);
+    const mesh = new T.Mesh(g, this.info.tracks?.material ?? this.manager.colors.grass);
     mesh.receiveShadow = true;
     this.group.add(mesh);
     tile.geo = g;

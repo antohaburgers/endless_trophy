@@ -14,7 +14,7 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon-180.png" />
     <meta name="app-version" content="__APP_VERSION__" />
-    <title>Endless Trophy</title>
+    <title>Endless Trophy · Полярная ночь</title>
   </head>
   <body>
     <canvas id="c" aria-label="Внедорожное путешествие Endless Trophy"></canvas>
@@ -23,7 +23,7 @@
     <header id="top">
       <div class="brand">ENDLESS TROPHY <span>· FIRST JOURNEY</span></div>
       <div class="journey-readout"><b id="readout">0 km/h</b><span id="distance">0.00 км</span></div>
-      <div id="journeyTitle">ЛЕСНОЕ ПУТЕШЕСТВИЕ</div>
+      <span id="surfaceDisplay" hidden></span><div id="journeyTitle">ЛЕСНОЕ ПУТЕШЕСТВИЕ</div>
       <div id="zoneName">ЛЕСНАЯ ДОРОГА</div>
       <div class="tools">
         <select id="teleport" aria-label="Испытательная зона">
@@ -71,7 +71,7 @@
             <path d="M2 27 21 6 39 27M29 15 42 2 69 27H2M16 12l5 3 4-4m9 0 8 4 6-7" />
           </svg>
         </div>
-        <h1>ENDLESS<br /><em>TROPHY</em></h1>
+        <h1>ENDLESS<br /><em>TROPHY</em><span>Полярная ночь</span></h1>
         <h2>Пауза</h2>
         <button id="resume" class="primary">Продолжить</button>
         <button id="newJourney">Гараж · новое путешествие</button>
@@ -82,7 +82,7 @@
         <button id="devButton">Диагностика</button>
         <button id="home">В главное меню</button>
         <aside hidden>
-          <h2>Настройки</h2><small>Classic · Руль слева внизу. На свободном месте проведи пальцем для поворота камеры или разведи два пальца для приближения. Прицел возвращает вид сзади. Сброс ставит машину на колёса, удержание две секунды возвращает на безопасное место. Для лебёдки нажми «Трос», выбери крепление и дерево, затем удерживай «Тянуть».</small>
+          <h2>Настройки</h2><small>На зимнике голубой лёд скользит. Белые наносы тормозят машину. Если увяз, откатись по своему следу и попробуй снова на 4L.</small><small>Classic · Руль слева внизу. На свободном месте проведи пальцем для поворота камеры или разведи два пальца для приближения. Прицел возвращает вид сзади. Сброс ставит машину на колёса, удержание две секунды возвращает на безопасное место. Для лебёдки нажми «Трос», выбери крепление и дерево, затем удерживай «Тянуть».</small>
           <label
             >Графика<select id="quality">
               <option value="auto">Баланс</option>

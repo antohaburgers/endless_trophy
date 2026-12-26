@@ -1,3 +1,4 @@
+import { winterChapter } from './Winter.js';
 import { mulberry32 } from '../world/noise.js';
 export const REGION_LENGTH = 300;
 export const ROUTE_METRES = Object.freeze([60,105,105,30]);
@@ -65,10 +66,11 @@ export function routeChapter(seed,chapter){
  }
  return stages;
 }
-export function technicalTimeline(seed,trial){
+export function technicalTimeline(seed,trial,winter=false){
  const cache=new Map();
  function chapter(index){
   if(!cache.has(index)){const stages=routeChapter(seed,index);
+   if(winter && !trial) winterChapter(stages,index);
    if(index===0&&trial&&Object.hasOwn(TYPES,trial.type)){
     const [title,family,min,max]=TYPES[trial.type];
     const metres=Math.min(max,Math.max(min,40)), start=10;

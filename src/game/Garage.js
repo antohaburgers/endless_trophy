@@ -22,6 +22,16 @@ export function garage(root, c, P, set, test) {
         refresh();
       }
     };
+  function treadSelect(){
+    select(root, 'Протектор', { '': 'Штатный', ...names(tyres) }, p.tread || '', n => {
+      if(n) return patch({tread:n,pressure:tyres[n][4],kScale:tyres[n][3]});
+      const next={...p};
+      delete next.tread;
+      delete next.pressure;
+      delete next.kScale;
+      set({...c,parts:next});
+    });
+  }
   const simple = page === 'Быстро';
   root.closest('#prep').classList.toggle('advanced', !simple);
   const strip = el(root, 'div');
@@ -51,6 +61,7 @@ export function garage(root, c, P, set, test) {
       Object.keys(builds).find((k) => JSON.stringify(ready(k)) === JSON.stringify(c)) || '',
       (n) => n && set(ready(n)),
     ).id = 'build';
+    treadSelect();
     motorMenu(root, c, refresh, false);
     select(
       root,
@@ -189,10 +200,8 @@ export function garage(root, c, P, set, test) {
           }
         },
       );
-      select(root, 'Протектор', { '': 'Штатный', ...names(tyres) }, p.tread || '', (n) =>
-        n ? patch({ tread: n, pressure: tyres[n][4], kScale: tyres[n][3] }) : patch({ tread: 'AT', kScale: 1 }),
-      );
-      el(root, 'small', 'Больше давление — меньше пятно контакта. Релаксация задаёт путь до развития усилия.');
+      treadSelect();
+      el(root, 'small', 'Шипы помогают тормозить на льду. «Снежная целина» лучше тянет в рыхлом снегу, но скользит на льду. Чем ниже давление, тем больше пятно контакта.');
     }
     if (page === 'Шасси')
       el(

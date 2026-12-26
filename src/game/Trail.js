@@ -76,6 +76,17 @@ export function trail(root) {
       clock %= 0.045;
       for (const w of vehicle.wheels) {
         if (!w.contact) continue;
+        if (w.surf?.snow && full && Math.abs(vehicle.speed)+Math.abs(w.slipVel)>.9) {
+          const motion=Math.min(1,(Math.abs(vehicle.speed)+Math.abs(w.slipVel))*.16);
+          const loose=Math.min(1,(w.snowDepth||0)*3);
+          for(let i=0;i<1+Math.floor(loose*2);i++){
+            origin.copy(w.P).addScaledVector(w.n,.045).addScaledVector(w.spinAxis,(Math.random()-.5)*.24);
+            velocity.copy(w.fwd).multiplyScalar(-Math.sign(vehicle.speed)*(.4+motion*3*Math.random()))
+              .addScaledVector(w.spinAxis,(Math.random()-.5)*3);
+            velocity.y=.25+motion*(.7+loose)*Math.random();
+            emit(fans,origin,velocity,.009+(.02+.034*loose)*Math.random(),.16+.2*motion,0xa9c5df);
+          }
+        }
         if (w.surf?.name === 'Water') {
           const waterSpeed = Math.abs(vehicle.speed)+Math.min(3,w.slipVel*.38);
           if (full && vehicle.waterY != null && waterSpeed > 0.55 && w.i >= 2) {

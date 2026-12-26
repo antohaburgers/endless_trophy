@@ -174,7 +174,7 @@ export class Classic {
     const y = this.pivot.y;
     this.pivot.lerp(center, ease(22));
     this.pivot.y = y + (center.y - y) * ease(8);
-    const lead = 0.48 * Math.max(0, Math.cos(this.azimuth - this.heading));
+    const lead = (chunks?.winter?1.32:.48) * Math.max(0, Math.cos(this.azimuth - this.heading));
     center.x -= Math.sin(this.heading) * lead;
     center.z -= Math.cos(this.heading) * lead;
     center.y += 0.21 + Math.min(0.3, this.distance * 0.025) - 0.22 * clamp((0.12 - this.pitch) * 5, 0, 1);

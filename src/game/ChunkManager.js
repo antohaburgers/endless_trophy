@@ -1,3 +1,4 @@
+import {SnowTracks, winterMaterial} from './SnowTracks.js';
 import {attachBasins} from './Basin.js';
 import {soils} from './SoilProfiles.js';
 import { technicalLandscape, technicalPlan } from './TechnicalTerrain.js';
@@ -34,12 +35,15 @@ export class ChunkManager {
     natural = false,
     exploration = null,
     classicPlus = false,
-    technicalPlus = false, trial=null,
+    technicalPlus = false, trial=null, winter=false,
     legacyCenter = null,
     onSurfaceCount = null,
   }) {
     Object.assign(this, { course, travel, legacyCenter, exploration, classicPlus, technicalPlus });
-    this.techLand = technicalPlus ? technicalLandscape(seed >>> 0,trial) : null;
+    this.winter=technicalPlus && winter && !trial;
+    this.storm=0;
+    this.lights={car:{value:new THREE.Vector3()},aim:{value:new THREE.Vector3()},beams:{value:0},braking:{value:0}};
+    this.techLand = technicalPlus ? technicalLandscape(seed >>> 0,trial,this.winter) : null;
     this.classicLand = classicPlus ? classicLandscape(seed >>> 0) : null;
     this.halfWidth = natural ? 150 : technicalPlus ? 50 : 25;
     this.natural = natural;
@@ -145,7 +149,7 @@ export class ChunkManager {
       if (!this.chunks.has(next)) {
         if (this.worker && this.requested === null && !this.cache.has(next)) {
           this.requested = next;
-          this.worker.postMessage({ seed: this.seed, index: next, technicalPlus:this.technicalPlus });
+          this.worker.postMessage({ seed: this.seed, index: next, technicalPlus:this.technicalPlus, winter:this.winter });
         }
         if (!this.worker || this.cache.has(next)) this.stage(next);
       }
@@ -182,7 +186,7 @@ export class ChunkManager {
   }
   add(index) {
     while (!this.stage(index)) {}
-    const { plan, vertices, colors, samples, indices, wet, wings, profiles, basins } = this.pending.result;
+    const { plan, vertices, colors, samples, indices, wet, wings, profiles, basins, snow } = this.pending.result;
     if(basins)attachBasins(plan,vertices,basins);
     this.pending = null;
     const { THREE: T, RAPIER } = this,
@@ -197,7 +201,8 @@ export class ChunkManager {
     // Soil removes individual faces when it replaces them with deformable tiles.
     terrainGeo.setIndex(new T.BufferAttribute(indices.slice(), 1));
     terrainGeo.computeVertexNormals();
-    const ground = new T.Mesh(terrainGeo, this.colors.grass);
+    const tracks = this.winter ? new SnowTracks(this.colors.grass,this.lights) : null;
+    const ground = new T.Mesh(terrainGeo, tracks?.material ?? this.colors.grass);
     ground.receiveShadow = true;
     group.add(ground);
 
@@ -205,7 +210,7 @@ export class ChunkManager {
       RAPIER.RigidBodyDesc.fixed().setTranslation(0, WORLD_CONFIG.heightScale / 2, centerZ),
     );
     const colliderHandles = [],
-      info = { plan, centerZ, samples, profiles };
+      info = { plan, centerZ, samples, profiles, snow, tracks };
     const soil = new Soil(
       this,
       { plan, vertices, colors, wet, indices, terrainGeo },
@@ -235,7 +240,7 @@ export class ChunkManager {
       geometry.setAttribute('wet', new T.BufferAttribute(new Float32Array(wings.pos.length / 3), 1));
       geometry.setIndex(new T.BufferAttribute(wings.faces, 1));
       geometry.computeVertexNormals();
-      const mesh = new T.Mesh(geometry, this.colors.grass);
+      const mesh = new T.Mesh(geometry, tracks?.material ?? this.colors.grass);
       mesh.receiveShadow = true;
       group.add(mesh);
       const side = this.world.createCollider(
@@ -343,7 +348,7 @@ export class ChunkManager {
     }
     if(this.exploration) addFlags({plan,group,index},this.exploration,this.colors);
     this.root.add(group);
-    this.chunks.set(index, { index, soil, plan, group, body, terrainCollider, centerZ, colliderHandles });
+    this.chunks.set(index, { index, tracks, soil, plan, group, body, terrainCollider, centerZ, colliderHandles });
     if (this.onSurfaceCount) this.onSurfaceCount(this.colliderMap.size);
     return this.chunks.get(index);
   }
@@ -415,6 +420,7 @@ export class ChunkManager {
   }
   remove(index, chunk) {
     this.beforeUnload?.(chunk);
+    chunk.tracks?.dispose();
     chunk.group.userData.foam?.material.dispose();
     if (chunk.soil.cells.size) {
       this.history.delete(index);
@@ -449,10 +455,12 @@ export class ChunkManager {
       z = point.z - centerZ,
       x = point.x;
     if ((plan.geography || plan.technicalPlus) && Math.abs(x) > 25) {
+      if(plan.winter)return winterMaterial(42);
       const s = plan.surface(x, z, point.y);
       return s === 'water' ? submerged : s === 'damp' ? damp : SURFACES[s] || SURFACES.grass;
     }
     const cell=Math.round((x+25)*2)*WORLD_CONFIG.gridZ+Math.round((30-z)*2);
+    if(found.snow?.[cell])return winterMaterial(found.snow[cell]);
     let sample=sampledMaterials[found.samples[cell]]||SURFACES.dirt;
     if(found.profiles&&sample.mud)sample=beds[+(sample===peat)][found.profiles[cell]];
     // Hot weather edits can swap coefficients without rebuilding the mesh.
